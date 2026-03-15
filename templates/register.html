@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Register – iVote{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-left">
+    <div class="auth-brand">iVote</div>
+    <p class="auth-tagline">Register to participate in your campus democratic process.</p>
+    <div class="auth-features">
+      <div class="auth-feature-item"><div class="auth-feature-icon">📝</div>Submit your TU registration</div>
+      <div class="auth-feature-item"><div class="auth-feature-icon">🪪</div>Upload your college ID</div>
+      <div class="auth-feature-item"><div class="auth-feature-icon">⏳</div>Wait for admin verification</div>
+      <div class="auth-feature-item"><div class="auth-feature-icon">🗳️</div>Vote or run for a position!</div>
+    </div>
+  </div>
+  <div class="auth-right" style="padding: 40px 60px; align-items: flex-start; overflow-y: auto;">
+    <div class="auth-card" style="max-width: 480px;">
+      <h1 class="auth-title">Student Registration</h1>
+      <p class="auth-subtitle">Create your account to participate</p>
+      <div id="alert-container"></div>
+      <div class="form-group">
+        <label class="form-label">Full Name <span>*</span></label>
+        <input type="text" class="form-control" id="full_name" placeholder="Ram Prasad Sharma">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Email <span>*</span></label>
+          <input type="email" class="form-control" id="email" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">TU Reg. Number <span>*</span></label>
+          <input type="text" class="form-control" id="tu_reg" placeholder="e.g. 2-2-0101-234-2021">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Faculty <span>*</span></label>
+          <select class="form-control" id="faculty">
+            <option value="">Select Faculty</option>
+            <option>Science & Technology</option>
+            <option>Management</option>
+            <option>Humanities & Social Sciences</option>
+            <option>Education</option>
+            <option>Law</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Year <span>*</span></label>
+          <select class="form-control" id="year">
+            <option value="">Select Year</option>
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3">3rd Year</option>
+            <option value="4">4th Year</option>
+            <option value="5">5th Year</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Password <span>*</span></label>
+          <input type="password" class="form-control" id="password" placeholder="Min. 8 characters">
+          <span class="form-error" id="pw-error"></span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm Password <span>*</span></label>
+          <input type="password" class="form-control" id="confirm_password" placeholder="Re-enter password">
+          <span class="form-error" id="cpw-error"></span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">College ID Card <span>*</span></label>
+        <label class="file-upload" for="id_card">
+          <input type="file" id="id_card" accept="image/jpeg,image/png,application/pdf">
+          <div class="file-upload-icon" id="upload-icon">📄</div>
+          <div class="file-upload-text" id="upload-text">Click to upload JPG, PNG, or PDF (max 5MB)</div>
+          <img id="id-preview" class="id-card-preview" style="display:none;margin-top:10px">
+        </label>
+      </div>
+      <button class="btn btn-primary btn-full btn-lg" onclick="doRegister()">Create Account</button>
+      <div class="auth-footer">Already have an account? <a href="/">Login here</a></div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('id_card').addEventListener('change', function() {
+  const file = this.files[0];
+  if (!file) return;
+  document.getElementById('upload-text').textContent = file.name;
+  document.getElementById('upload-icon').textContent = '✅';
+  if (file.type.startsWith('image/')) {
+    const preview = document.getElementById('id-preview');
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+  }
+});
+
+async function doRegister() {
+  const pw = document.getElementById('password').value;
+  const cpw = document.getElementById('confirm_password').value;
+  document.getElementById('pw-error').textContent = '';
+  document.getElementById('cpw-error').textContent = '';
+  if (pw.length < 8) { document.getElementById('pw-error').textContent = 'Min 8 characters'; return; }
+  if (pw !== cpw) { document.getElementById('cpw-error').textContent = 'Passwords do not match'; return; }
+  const file = document.getElementById('id_card').files[0];
+  if (!file) { iVote.showAlert('Please upload your ID card', 'danger', document.getElementById('alert-container')); return; }
+  if (file.size > 5 * 1024 * 1024) { iVote.showAlert('File must be smaller than 5MB', 'danger', document.getElementById('alert-container')); return; }
+  const fd = new FormData();
+  fd.append('email', document.getElementById('email').value);
+  fd.append('full_name', document.getElementById('full_name').value);
+  fd.append('tu_registration_number', document.getElementById('tu_reg').value);
+  fd.append('faculty', document.getElementById('faculty').value);
+  fd.append('year', document.getElementById('year').value);
+  fd.append('password', pw);
+  fd.append('id_card', file);
+  try {
+    iVote.showSpinner();
+    await iVote.register(fd);
+    iVote.hideSpinner();
+    iVote.showAlert('Registration successful! Your account is pending admin verification. You will be notified by email once approved.', 'success', document.getElementById('alert-container'));
+    setTimeout(() => window.location.href = '/', 3000);
+  } catch(e) {
+    iVote.hideSpinner();
+    iVote.showAlert(e.message, 'danger', document.getElementById('alert-container'));
+  }
+}
+</script>
+{% endblock %}

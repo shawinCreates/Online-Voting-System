@@ -1,0 +1,144 @@
+{% extends "base_app.html" %}
+{% block title %}Audit Logs – iVote Admin{% endblock %}
+{% block page_id %}admin-audit{% endblock %}
+{% block sidebar_role %}Election Head{% endblock %}
+{% block page_title %}Audit &amp; Monitoring{% endblock %}
+
+{% block sidebar_nav %}
+<div class="nav-section-label">Overview</div>
+<a href="/admin/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-section-label">Management</div>
+<a href="/admin/students" class="nav-item"><span class="nav-icon">👥</span><span>Students</span></a>
+<a href="/admin/elections" class="nav-item"><span class="nav-icon">🗳️</span><span>Elections</span></a>
+<a href="/admin/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span></a>
+<a href="/admin/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-section-label">System</div>
+<a href="/admin/audit" class="nav-item active"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card" style="margin-bottom:24px">
+  <div class="card-body" style="padding:14px 20px">
+    <div class="filter-bar">
+      <input class="form-control search-input" id="search" placeholder="🔍 Search actions, users, details…" oninput="filterLogs()">
+      <select class="form-control filter-select" id="action-filter" onchange="filterLogs()">
+        <option value="">All Actions</option>
+        <option value="VOTE_CAST">🗳️ Votes Cast</option>
+        <option value="STUDENT_VERIFIED">✅ Student Verifications</option>
+        <option value="STUDENT_REJECTED">✕ Student Rejections</option>
+        <option value="CANDIDATE_APPROVED">✓ Candidate Approvals</option>
+        <option value="CANDIDATE_REJECTED">✕ Candidate Rejections</option>
+        <option value="CANDIDACY_APPLIED">📋 Candidacy Applications</option>
+        <option value="ELECTION_CREATED">🗳️ Election Created</option>
+        <option value="ELECTION_STATUS_CHANGED">🔄 Status Changes</option>
+        <option value="CANDIDATES_LOCKED">🔒 Candidates Locked</option>
+      </select>
+      <a href="/api/admin/audit-logs/export" class="btn btn-outline btn-sm">⬇ Export CSV</a>
+    </div>
+  </div>
+</div>
+
+<!-- Summary cards -->
+<div id="audit-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px">
+  <div class="skeleton" style="height:80px;border-radius:12px"></div>
+  <div class="skeleton" style="height:80px;border-radius:12px"></div>
+  <div class="skeleton" style="height:80px;border-radius:12px"></div>
+  <div class="skeleton" style="height:80px;border-radius:12px"></div>
+</div>
+
+<!-- Logs table -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Audit Trail</div>
+    <span id="log-count" style="font-size:13px;color:var(--gray-400)">Loading…</span>
+  </div>
+  <div class="table-container">
+    <table>
+      <thead><tr><th>#</th><th>Timestamp</th><th>Action</th><th>Performed By</th><th>Details</th><th>IP Address</th></tr></thead>
+      <tbody id="audit-tbody"><tr><td colspan="6" style="text-align:center;padding:40px;color:var(--gray-400)">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let logs = [];
+const ACTION_ICONS = {
+  VOTE_CAST:'🗳️', STUDENT_VERIFIED:'✅', STUDENT_REJECTED:'❌',
+  CANDIDATE_APPROVED:'✓', CANDIDATE_REJECTED:'✕', ELECTION_CREATED:'🗳️',
+  ELECTION_STATUS_CHANGED:'🔄', CANDIDATES_LOCKED:'🔒', CANDIDACY_APPLIED:'📋'
+};
+const ACTION_COLORS = {
+  VOTE_CAST:'var(--success)', STUDENT_VERIFIED:'var(--success)', STUDENT_REJECTED:'var(--crimson)',
+  CANDIDATE_APPROVED:'var(--success)', CANDIDATE_REJECTED:'var(--crimson)',
+  ELECTION_STATUS_CHANGED:'var(--info)', CANDIDACY_APPLIED:'var(--navy)'
+};
+
+async function loadLogs() {
+  try {
+    logs = await iVote.api.admin.auditLogs(0, 1000);
+    renderSummary(logs);
+    renderLogs(logs);
+  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+}
+
+function renderSummary(data) {
+  const votes    = data.filter(l=>l.action==='VOTE_CAST').length;
+  const verifs   = data.filter(l=>l.action==='STUDENT_VERIFIED').length;
+  const candApps = data.filter(l=>l.action==='CANDIDACY_APPLIED').length;
+  const changes  = data.filter(l=>l.action==='ELECTION_STATUS_CHANGED').length;
+  document.getElementById('audit-stats').innerHTML = `
+    <div class="astat"><div class="astat-icon" style="background:rgba(39,174,96,0.08)">🗳️</div><div class="astat-num">${votes}</div><div class="astat-lbl">Votes Cast</div></div>
+    <div class="astat"><div class="astat-icon" style="background:rgba(39,174,96,0.08)">✅</div><div class="astat-num">${verifs}</div><div class="astat-lbl">Verifications</div></div>
+    <div class="astat"><div class="astat-icon" style="background:rgba(13,27,42,0.07)">📋</div><div class="astat-num">${candApps}</div><div class="astat-lbl">Applications</div></div>
+    <div class="astat"><div class="astat-icon" style="background:rgba(41,128,185,0.08)">🔄</div><div class="astat-num">${changes}</div><div class="astat-lbl">Status Changes</div></div>`;
+}
+
+function renderLogs(data) {
+  document.getElementById('log-count').textContent = `${data.length} entries`;
+  const tbody = document.getElementById('audit-tbody');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🔎</div><div class="empty-title">No logs found</div></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(l=>`<tr>
+    <td style="font-size:12px;color:var(--gray-400);font-family:monospace">${l.id}</td>
+    <td style="font-size:12px;white-space:nowrap">${iVote.formatDate(l.timestamp)}</td>
+    <td>
+      <span style="font-size:13px;font-weight:600;color:${ACTION_COLORS[l.action]||'var(--navy)'}">
+        ${ACTION_ICONS[l.action]||'•'} ${l.action.replace(/_/g,' ')}
+      </span>
+    </td>
+    <td style="font-size:13px">
+      ${l.user
+        ? `<div style="font-weight:500">${l.user.full_name}</div><div style="font-size:11px;color:var(--gray-400)">${l.user.role.replace(/_/g,' ')}</div>`
+        : '<span style="color:var(--gray-400);font-size:12px">System</span>'}
+    </td>
+    <td style="font-size:13px;color:var(--gray-600);max-width:260px">
+      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${(l.details||'').replace(/"/g,'&quot;')}">${l.details||'—'}</div>
+    </td>
+    <td style="font-size:12px;font-family:monospace;color:var(--gray-400)">${l.ip_address||'—'}</td>
+  </tr>`).join('');
+}
+
+function filterLogs() {
+  const q      = document.getElementById('search').value.toLowerCase().trim();
+  const action = document.getElementById('action-filter').value;
+  const filtered = logs.filter(l =>
+    (!action || l.action === action) &&
+    (!q || l.action.toLowerCase().includes(q) ||
+       (l.details && l.details.toLowerCase().includes(q)) ||
+       (l.user && l.user.full_name.toLowerCase().includes(q)))
+  );
+  renderLogs(filtered);
+}
+
+loadLogs();
+</script>
+<style>
+.astat{background:white;border-radius:12px;padding:18px 20px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px}
+.astat-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.astat-num{font-family:'Playfair Display',serif;font-size:28px;font-weight:800;color:var(--navy);line-height:1}
+.astat-lbl{font-size:12px;color:var(--gray-400);margin-top:2px}
+</style>
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base_app.html" %}
+{% block title %}Candidates – iVote Admin{% endblock %}
+{% block page_id %}admin-candidates{% endblock %}
+{% block sidebar_role %}Election Head{% endblock %}
+{% block page_title %}Candidate Management{% endblock %}
+
+{% block sidebar_nav %}
+<div class="nav-section-label">Overview</div>
+<a href="/admin/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-section-label">Management</div>
+<a href="/admin/students" class="nav-item"><span class="nav-icon">👥</span><span>Students</span></a>
+<a href="/admin/elections" class="nav-item"><span class="nav-icon">🗳️</span><span>Elections</span></a>
+<a href="/admin/candidates" class="nav-item active"><span class="nav-icon">🏅</span><span>Candidates</span></a>
+<a href="/admin/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-section-label">System</div>
+<a href="/admin/audit" class="nav-item"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
+{% endblock %}
+
+{% block content %}
+<!-- Filter bar -->
+<div class="card" style="margin-bottom:20px">
+  <div class="card-body" style="padding:14px 20px">
+    <div class="filter-bar">
+      <select class="form-control filter-select" id="election-filter" onchange="loadCandidates()" style="max-width:260px">
+        <option value="">All Elections</option>
+      </select>
+      <input class="form-control search-input" id="cand-search" placeholder="🔍 Search candidates…" oninput="filterRender()">
+      <div style="display:flex;gap:0;border:1px solid var(--gray-200);border-radius:8px;overflow:hidden">
+        <button class="view-tab active" id="tab-pending" onclick="switchView('pending',this)">⏳ Pending</button>
+        <button class="view-tab" id="tab-all" onclick="switchView('all',this)">All</button>
+        <button class="view-tab" id="tab-approved" onclick="switchView('approved',this)">Approved</button>
+        <button class="view-tab" id="tab-rejected" onclick="switchView('rejected',this)">Rejected</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="candidates-container">
+  <div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Loading candidates…</div></div>
+</div>
+
+<!-- Candidate Detail Modal -->
+<div class="modal-overlay" id="candidate-modal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <div class="modal-title" id="cand-modal-name">Candidate Profile</div>
+      <button class="modal-close" onclick="iVote.closeModal('candidate-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="cand-modal-body"></div>
+    <div class="modal-footer" id="cand-modal-footer"></div>
+  </div>
+</div>
+
+<!-- Reject Reason Modal -->
+<div class="modal-overlay" id="reject-cand-modal">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <div class="modal-title">Reject Candidate</div>
+      <button class="modal-close" onclick="iVote.closeModal('reject-cand-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--gray-600);margin-bottom:14px">Provide a reason so the student understands the rejection (optional):</p>
+      <textarea class="form-control" id="cand-reject-reason" rows="3" placeholder="e.g. Does not meet eligibility criteria…"></textarea>
+      <input type="hidden" id="cand-reject-id">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="iVote.closeModal('reject-cand-modal')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmRejectCandidate()">Reject Candidate</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentView = 'pending';
+let allCandidates = [];
+
+async function init() {
+  try {
+    const elections = await iVote.api.admin.elections.getAll();
+    const sel = document.getElementById('election-filter');
+    elections.forEach(e => {
+      const o = document.createElement('option');
+      o.value = e.id; o.textContent = `${e.name} (${e.status.replace(/_/g,' ')})`;
+      sel.appendChild(o);
+    });
+    await loadCandidates();
+  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+}
+
+async function loadCandidates() {
+  const eid = document.getElementById('election-filter').value || null;
+  try {
+    allCandidates = await iVote.api.admin.candidates.all(eid);
+    filterRender();
+  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+}
+
+function switchView(view, btn) {
+  currentView = view;
+  document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterRender();
+}
+
+function filterRender() {
+  const q = document.getElementById('cand-search').value.toLowerCase().trim();
+  let data = allCandidates;
+  if (currentView === 'pending')  data = data.filter(c => c.approval_status === 'pending');
+  if (currentView === 'approved') data = data.filter(c => c.approval_status === 'approved');
+  if (currentView === 'rejected') data = data.filter(c => c.approval_status === 'rejected');
+  if (q) data = data.filter(c =>
+    c.user.full_name.toLowerCase().includes(q) ||
+    (c.position && c.position.name.toLowerCase().includes(q)) ||
+    (c.party_affiliation && c.party_affiliation.toLowerCase().includes(q))
+  );
+  renderCandidates(data);
+}
+
+function renderCandidates(candidates) {
+  const cont = document.getElementById('candidates-container');
+  if (!candidates.length) {
+    cont.innerHTML = `<div class="empty-state"><div class="empty-icon">🏅</div>
+      <div class="empty-title">No candidates found</div>
+      <div class="empty-text">Try a different filter or election selection.</div>
+    </div>`;
+    return;
+  }
+  cont.innerHTML = `<div class="card"><div class="table-container"><table>
+    <thead><tr><th>Candidate</th><th>Position</th><th>Party / Affiliation</th><th>Applied</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead>
+    <tbody>${candidates.map(c=>`<tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--navy),var(--navy-mid));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:14px;flex-shrink:0;overflow:hidden">
+            ${c.photo_path ? `<img src="/${c.photo_path}" style="width:100%;height:100%;object-fit:cover" onerror="this.outerHTML='${c.user.full_name[0]}'">` : c.user.full_name[0]}
+          </div>
+          <div>
+            <div style="font-weight:600">${c.user.full_name}</div>
+            <div style="font-size:12px;color:var(--gray-400)">${c.user.faculty} · Year ${c.user.year}</div>
+          </div>
+        </div>
+      </td>
+      <td style="font-size:13px;font-weight:600">${c.position ? c.position.name : 'Position #'+c.position_id}</td>
+      <td style="font-size:13px">${c.party_affiliation || '<span style="color:var(--gray-400)">—</span>'}</td>
+      <td style="font-size:13px;white-space:nowrap">${iVote.formatDateShort(c.applied_at)}</td>
+      <td>${iVote.approvalBadge(c.approval_status)}</td>
+      <td style="text-align:right">
+        <div style="display:flex;gap:6px;justify-content:flex-end">
+          <button class="btn btn-sm btn-outline" onclick='openCandModal(${JSON.stringify(c).replace(/'/g,"&#39;")})'>👁 View</button>
+          ${c.approval_status === 'pending' ? `
+            <button class="btn btn-sm btn-success" onclick="approveCandidate(${c.id})">✓ Approve</button>
+            <button class="btn btn-sm btn-danger" onclick="openRejectCandidate(${c.id})">✕ Reject</button>` : ''}
+        </div>
+      </td>
+    </tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+
+function openCandModal(c) {
+  document.getElementById('cand-modal-name').textContent = c.user.full_name;
+  document.getElementById('cand-modal-body').innerHTML = `
+    <div style="display:flex;gap:20px;margin-bottom:20px;align-items:flex-start">
+      <div style="width:110px;height:130px;border-radius:12px;background:linear-gradient(135deg,var(--navy),var(--navy-mid));flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;color:white;font-size:42px">
+        ${c.photo_path
+          ? `<img src="/${c.photo_path}" style="width:100%;height:100%;object-fit:cover" onerror="this.outerHTML='${c.user.full_name[0]}'">`
+          : c.user.full_name[0]}
+      </div>
+      <div style="flex:1">
+        <div style="font-family:'Playfair Display',serif;font-size:22px;font-weight:700">${c.user.full_name}</div>
+        <div style="color:var(--crimson);font-weight:600;margin-top:4px">${c.position ? c.position.name : 'Position #'+c.position_id}</div>
+        <div style="font-size:13px;color:var(--gray-400);margin-top:6px">${c.party_affiliation || 'Independent'}</div>
+        <div style="font-size:13px;color:var(--gray-600);margin-top:4px">${c.user.faculty} · Year ${c.user.year}</div>
+        <div style="font-size:12px;color:var(--gray-400);margin-top:4px">📧 ${c.user.email} · TU: ${c.user.tu_registration_number}</div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          ${iVote.approvalBadge(c.approval_status)}
+          <span style="font-size:12px;color:var(--gray-400)">Applied: ${iVote.formatDateShort(c.applied_at)}</span>
+          <span style="font-size:12px;color:var(--gray-400)">👁 ${c.profile_views} views</span>
+        </div>
+      </div>
+    </div>
+    <div style="font-weight:700;margin-bottom:10px;font-size:15px;font-family:'Playfair Display',serif">📜 Manifesto / Agenda</div>
+    <div style="background:var(--off-white);padding:18px;border-radius:10px;font-size:14px;line-height:1.7;color:var(--gray-600);white-space:pre-wrap">${c.manifesto || 'No manifesto provided.'}</div>
+    ${c.rejection_reason ? `<div style="margin-top:14px;padding:10px 14px;background:rgba(192,57,43,0.07);border-radius:8px;font-size:13px;color:var(--crimson)">
+      <strong>Rejection reason:</strong> ${c.rejection_reason}
+    </div>` : ''}
+  `;
+  document.getElementById('cand-modal-footer').innerHTML = c.approval_status === 'pending'
+    ? `<button class="btn btn-outline" onclick="iVote.closeModal('candidate-modal')">Close</button>
+       <button class="btn btn-danger" onclick="openRejectCandidate(${c.id});iVote.closeModal('candidate-modal')">✕ Reject</button>
+       <button class="btn btn-success" onclick="approveCandidate(${c.id});iVote.closeModal('candidate-modal')">✓ Approve</button>`
+    : `<button class="btn btn-outline" onclick="iVote.closeModal('candidate-modal')">Close</button>`;
+  iVote.openModal('candidate-modal');
+}
+
+async function approveCandidate(id) {
+  try {
+    await iVote.api.admin.candidates.approve(id);
+    iVote.showAlert('Candidate approved and notified!', 'success');
+    loadCandidates();
+  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+}
+
+function openRejectCandidate(id) {
+  document.getElementById('cand-reject-id').value = id;
+  document.getElementById('cand-reject-reason').value = '';
+  iVote.openModal('reject-cand-modal');
+}
+
+async function confirmRejectCandidate() {
+  const id = document.getElementById('cand-reject-id').value;
+  const reason = document.getElementById('cand-reject-reason').value.trim();
+  try {
+    await iVote.api.admin.candidates.reject(id, reason);
+    iVote.closeModal('reject-cand-modal');
+    iVote.showAlert('Candidate rejected.', 'success');
+    loadCandidates();
+  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+}
+
+init();
+</script>
+<style>
+.view-tab{padding:8px 14px;border:none;background:transparent;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;color:var(--gray-400);cursor:pointer;transition:all 0.2s}
+.view-tab:hover{color:var(--navy)}
+.view-tab.active{color:var(--crimson);background:rgba(192,57,43,0.06)}
+</style>
+{% endblock %}

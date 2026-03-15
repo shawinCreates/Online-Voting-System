@@ -1,0 +1,271 @@
+{% extends "base_app.html" %}
+{% block title %}Vote – iVote{% endblock %}
+{% block page_id %}student-vote{% endblock %}
+{% block sidebar_role %}Student Portal{% endblock %}
+{% block page_title %}Cast Your Vote{% endblock %}
+
+{% block sidebar_nav %}
+<div class="nav-section-label">Participation</div>
+<a href="/student/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<a href="/student/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span></a>
+<a href="/student/vote" class="nav-item active"><span class="nav-icon">🗳️</span><span>Vote</span></a>
+<a href="/student/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-section-label">My Account</div>
+<a href="/student/candidacy" class="nav-item"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
+{% endblock %}
+
+{% block content %}
+<div id="vote-container">
+  <div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Loading election…</div></div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <div class="modal-title">⚠️ Confirm Your Ballot</div>
+      <button class="modal-close" onclick="iVote.closeModal('confirm-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-warning" style="margin-bottom:16px">
+        <strong>This action is irreversible.</strong> Once submitted your vote is final and cannot be changed.
+      </div>
+      <div id="ballot-summary"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="iVote.closeModal('confirm-modal')">← Review Ballot</button>
+      <button class="btn btn-primary" id="submit-vote-btn" onclick="submitVote()">✓ Submit Final Vote</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let election  = null;
+let selections = {}; // position_id → candidate_id | candidate_id[]
+
+async function loadVotingPage() {
+  const cont = document.getElementById('vote-container');
+  try {
+    const elections = await iVote.api.elections.getAll();
+    election = elections.find(e => e.status === 'voting_open');
+
+    if (!election) {
+      cont.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">🗳️</div>
+        <div class="empty-title">No active election</div>
+        <div class="empty-text">There is no election open for voting right now. Check back later.</div>
+        <a href="/student/dashboard" class="btn btn-navy" style="margin-top:20px">← Back to Dashboard</a>
+      </div>`;
+      return;
+    }
+
+    const voted = await iVote.api.voting.hasVoted(election.id);
+    if (voted.has_voted) {
+      cont.innerHTML = `<div class="vote-confirmation">
+        <div class="vote-check">✅</div>
+        <h2 style="font-family:'Playfair Display',serif;font-size:26px;font-weight:800;color:var(--navy);margin-bottom:8px">You Have Already Voted!</h2>
+        <p style="color:var(--gray-600);margin-bottom:20px">Your vote is final and has been anonymously recorded.</p>
+        <div style="margin-bottom:8px;font-size:13px;color:var(--gray-400)">Your confirmation code:</div>
+        <div class="confirmation-code">${voted.confirmation_code || 'VT-XXXXXXXX'}</div>
+        <div style="font-size:13px;color:var(--gray-400);margin-top:8px">Voted on: ${iVote.formatDate(voted.voted_at)}</div>
+        <div style="margin-top:28px;display:flex;gap:14px;justify-content:center">
+          <a href="/student/results" class="btn btn-gold">View Results When Published</a>
+          <a href="/student/dashboard" class="btn btn-navy">← Dashboard</a>
+        </div>
+      </div>`;
+      return;
+    }
+
+    // Build ballot UI
+    let html = `
+    <div class="vote-banner">
+      <div class="vote-banner-inner">
+        <div>
+          <div class="vote-banner-name">${election.name}</div>
+          <div class="vote-banner-sub">Review all positions below, then submit your ballot</div>
+        </div>
+        <div class="vote-banner-timer">
+          <div class="vote-timer-val">${iVote.getTimeRemaining(election.voting_end)}</div>
+          <div class="vote-timer-lbl">remaining</div>
+        </div>
+      </div>
+    </div>
+    <div class="alert alert-info" style="margin-bottom:24px">
+      ℹ️ Your vote is <strong>anonymous and irreversible</strong> once submitted. You may select candidates for all or some positions.
+    </div>`;
+
+    let posIdx = 0;
+    for (const pos of election.positions) {
+      const candidates = await iVote.api.candidates.forPosition(pos.id);
+      if (!candidates.length) continue;
+      posIdx++;
+      const isMulti = pos.max_votes > 1;
+      selections[pos.id] = isMulti ? [] : null;
+
+      html += `<div class="vote-pos-section" id="pos-section-${pos.id}">
+        <div class="vote-pos-header">
+          <div class="vote-pos-num">${posIdx}</div>
+          <div style="flex:1">
+            <div class="vote-pos-title">${pos.name}</div>
+            <div class="vote-pos-sub">${isMulti ? `Select up to ${pos.max_votes} candidates` : 'Select 1 candidate'}</div>
+          </div>
+          <div class="vote-pos-status" id="pos-status-${pos.id}">
+            <span class="vote-status-chip unselected">Not selected</span>
+          </div>
+        </div>
+        <div class="candidates-grid">
+          ${candidates.map(cand => `
+            <div class="candidate-card vote-cand" id="vcard-${pos.id}-${cand.id}"
+                 onclick="selectCandidate(${pos.id}, ${cand.id}, ${isMulti}, ${pos.max_votes})">
+              <div class="candidate-photo">
+                ${cand.photo_path
+                  ? `<img src="/${cand.photo_path}" alt="${cand.user.full_name}" onerror="this.parentElement.innerHTML='<span style=font-size:56px;opacity:0.3>${cand.user.full_name[0]}</span>'">`
+                  : `<span style="font-size:56px;opacity:0.3">${cand.user.full_name[0]}</span>`}
+              </div>
+              <div class="candidate-info">
+                <div class="candidate-name">${cand.user.full_name}</div>
+                <div class="candidate-party">${cand.party_affiliation || 'Independent'}</div>
+                <div class="candidate-manifesto">${(cand.manifesto||'').substring(0,110)}${(cand.manifesto||'').length>110?'…':''}</div>
+                <div class="vote-select-btn" id="vbtn-${pos.id}-${cand.id}">Click to Select</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    if (posIdx === 0) {
+      cont.innerHTML = `<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-title">No approved candidates yet</div><div class="empty-text">Candidates have not been approved for this election.</div></div>`;
+      return;
+    }
+
+    html += `<div class="vote-submit-bar">
+      <div style="font-size:14px;color:var(--gray-600)">Review all positions above before submitting</div>
+      <button class="btn btn-primary btn-lg" onclick="reviewBallot()">Review &amp; Submit Ballot →</button>
+    </div>`;
+
+    cont.innerHTML = html;
+  } catch(e) {
+    cont.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">${e.message}</div><div class="empty-text">Please refresh the page.</div></div>`;
+  }
+}
+
+function selectCandidate(posId, candId, isMulti, maxVotes) {
+  if (isMulti) {
+    const arr = selections[posId];
+    const idx = arr.indexOf(candId);
+    if (idx > -1) {
+      arr.splice(idx, 1);
+      setCardState(posId, candId, false);
+    } else if (arr.length < maxVotes) {
+      arr.push(candId);
+      setCardState(posId, candId, true);
+    } else {
+      iVote.showAlert(`You can only select up to ${maxVotes} candidate(s) for this position.`, 'warning');
+      return;
+    }
+    const el = document.getElementById(`pos-status-${posId}`);
+    if (el) el.innerHTML = arr.length > 0
+      ? `<span class="vote-status-chip selected">✓ ${arr.length} selected</span>`
+      : `<span class="vote-status-chip unselected">Not selected</span>`;
+  } else {
+    if (selections[posId]) setCardState(posId, selections[posId], false);
+    selections[posId] = candId;
+    setCardState(posId, candId, true);
+    const el = document.getElementById(`pos-status-${posId}`);
+    if (el) el.innerHTML = `<span class="vote-status-chip selected">✓ Selected</span>`;
+  }
+}
+
+function setCardState(posId, candId, selected) {
+  const card = document.getElementById(`vcard-${posId}-${candId}`);
+  const btn  = document.getElementById(`vbtn-${posId}-${candId}`);
+  if (card) card.classList.toggle('selected', selected);
+  if (btn) {
+    btn.textContent = selected ? '✓ Selected' : 'Click to Select';
+    btn.style.background = selected ? 'var(--crimson)' : 'var(--gray-100)';
+    btn.style.color = selected ? 'white' : 'var(--gray-400)';
+  }
+}
+
+function reviewBallot() {
+  const votes = [];
+  for (const pos of election.positions) {
+    const sel = selections[pos.id];
+    if (Array.isArray(sel)) sel.forEach(cid => votes.push({position_id:pos.id, candidate_id:cid, _posName:pos.name}));
+    else if (sel) votes.push({position_id:pos.id, candidate_id:sel, _posName:pos.name});
+  }
+  if (!votes.length) { iVote.showAlert('Please select at least one candidate before submitting.', 'warning'); return; }
+
+  let summaryHtml = `<div style="font-weight:600;margin-bottom:14px;font-size:15px">Your Selections:</div>`;
+  votes.forEach(v => {
+    const card = document.getElementById(`vcard-${v.position_id}-${v.candidate_id}`);
+    const name = card ? card.querySelector('.candidate-name').textContent : `Candidate #${v.candidate_id}`;
+    summaryHtml += `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--gray-100)">
+      <span style="color:var(--gray-400);font-size:13px">${v._posName}</span>
+      <span style="font-weight:600">${name}</span>
+    </div>`;
+  });
+  summaryHtml += `<div style="margin-top:14px;font-size:13px;color:var(--gray-400)">Positions without a selection will be skipped.</div>`;
+  document.getElementById('ballot-summary').innerHTML = summaryHtml;
+
+  window._pendingBallot = {
+    election_id: election.id,
+    votes: votes.map(v => ({position_id: v.position_id, candidate_id: v.candidate_id}))
+  };
+  iVote.openModal('confirm-modal');
+}
+
+async function submitVote() {
+  const btn = document.getElementById('submit-vote-btn');
+  btn.disabled = true; btn.textContent = 'Submitting…';
+  try {
+    iVote.showSpinner();
+    const result = await iVote.api.voting.cast(window._pendingBallot);
+    iVote.hideSpinner();
+    iVote.closeModal('confirm-modal');
+    document.getElementById('vote-container').innerHTML = `
+      <div class="vote-confirmation">
+        <div class="vote-check">✅</div>
+        <h2 style="font-family:'Playfair Display',serif;font-size:28px;font-weight:800;color:var(--navy);margin-bottom:8px">Vote Recorded!</h2>
+        <p style="color:var(--gray-600);margin-bottom:20px">Your vote is final, anonymous, and cannot be changed.</p>
+        <div style="margin-bottom:8px;font-size:13px;color:var(--gray-400)">Save your confirmation code:</div>
+        <div class="confirmation-code">${result.confirmation_code}</div>
+        <div style="font-size:13px;color:var(--gray-400);margin-top:8px">${iVote.formatDate(result.timestamp)}</div>
+        <p style="color:var(--gray-600);font-size:14px;margin-top:20px;max-width:380px;margin-left:auto;margin-right:auto">${result.message}</p>
+        <div style="margin-top:28px;display:flex;gap:14px;justify-content:center">
+          <a href="/student/results" class="btn btn-gold">View Results When Published</a>
+          <a href="/student/dashboard" class="btn btn-navy">← Dashboard</a>
+        </div>
+      </div>`;
+  } catch(e) {
+    iVote.hideSpinner();
+    btn.disabled = false; btn.textContent = '✓ Submit Final Vote';
+    iVote.showAlert(e.message, 'danger');
+  }
+}
+
+loadVotingPage();
+</script>
+<style>
+.vote-banner{background:linear-gradient(135deg,var(--navy),var(--navy-mid));border-radius:16px;margin-bottom:24px;overflow:hidden}
+.vote-banner-inner{padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:20px}
+.vote-banner-name{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:white}
+.vote-banner-sub{font-size:13px;color:rgba(255,255,255,0.5);margin-top:4px}
+.vote-banner-timer{text-align:right}
+.vote-timer-val{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--gold)}
+.vote-timer-lbl{font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1px}
+.vote-pos-section{margin-bottom:36px}
+.vote-pos-header{display:flex;align-items:center;gap:14px;margin-bottom:18px;padding:14px 18px;background:white;border-radius:12px;box-shadow:0 2px 8px rgba(13,27,42,0.06)}
+.vote-pos-num{width:36px;height:36px;border-radius:50%;background:var(--navy);color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0}
+.vote-pos-title{font-family:'Playfair Display',serif;font-size:18px;font-weight:700}
+.vote-pos-sub{font-size:12px;color:var(--crimson);font-weight:600;margin-top:2px}
+.vote-pos-status{flex-shrink:0}
+.vote-status-chip{display:inline-flex;align-items:center;padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600}
+.vote-status-chip.unselected{background:var(--gray-100);color:var(--gray-400)}
+.vote-status-chip.selected{background:rgba(39,174,96,0.12);color:var(--success)}
+.vote-cand{cursor:pointer}
+.vote-select-btn{margin-top:12px;padding:8px;border-radius:6px;text-align:center;font-size:13px;font-weight:600;background:var(--gray-100);color:var(--gray-400);transition:all 0.2s}
+.vote-cand.selected .vote-select-btn{background:var(--crimson);color:white}
+.vote-submit-bar{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;background:white;border-radius:14px;box-shadow:var(--shadow);margin-top:8px}
+</style>
+{% endblock %}

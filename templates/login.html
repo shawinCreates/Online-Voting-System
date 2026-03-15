@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Login – iVote{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-left">
+    <div class="auth-brand">iVote</div>
+    <p class="auth-tagline">Transparent. Secure. Democratic. The official campus election platform.</p>
+    <div class="auth-features">
+      <div class="auth-feature-item"><div class="auth-feature-icon">🔒</div>End-to-end secure voting</div>
+      <div class="auth-feature-item"><div class="auth-feature-icon">✅</div>Verified student participation</div>
+      <div class="auth-feature-item"><div class="auth-feature-icon">📊</div>Real-time transparent results</div>
+      <div class="auth-feature-item"><div class="auth-feature-icon">🔎</div>Complete audit trail</div>
+    </div>
+  </div>
+  <div class="auth-right">
+    <div class="auth-card">
+      <h1 class="auth-title">Welcome Back</h1>
+      <p class="auth-subtitle">Login to your iVote account</p>
+      <div id="alert-container"></div>
+      <div class="form-group">
+        <label class="form-label">Email Address <span>*</span></label>
+        <input type="email" class="form-control" id="email" placeholder="your.email@campus.edu" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password <span>*</span></label>
+        <input type="password" class="form-control" id="password" placeholder="••••••••" required>
+      </div>
+      <button class="btn btn-primary btn-full btn-lg" id="loginBtn" onclick="doLogin()">Login to iVote</button>
+      <div class="auth-footer">
+        New student? <a href="/register">Register here</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function doLogin() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const btn = document.getElementById('loginBtn');
+  if (!email || !password) { iVote.showAlert('Please enter email and password', 'danger', document.getElementById('alert-container')); return; }
+  btn.disabled = true;
+  btn.textContent = 'Logging in...';
+  try {
+    const data = await iVote.login(email, password);
+    if (data.role === 'election_head') window.location.href = '/admin/dashboard';
+    else window.location.href = '/student/dashboard';
+  } catch (e) {
+    iVote.showAlert(e.message, 'danger', document.getElementById('alert-container'));
+    btn.disabled = false;
+    btn.textContent = 'Login to iVote';
+  }
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+// Redirect if already logged in
+if (iVote.getToken()) {
+  const u = iVote.getUser();
+  if (u) window.location.href = u.role === 'election_head' ? '/admin/dashboard' : '/student/dashboard';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,198 @@
+{% extends "base_app.html" %}
+{% block title %}Candidates – iVote{% endblock %}
+{% block page_id %}student-candidates{% endblock %}
+{% block sidebar_role %}Student Portal{% endblock %}
+{% block page_title %}Explore Candidates{% endblock %}
+
+{% block sidebar_nav %}
+<div class="nav-section-label">Participation</div>
+<a href="/student/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<a href="/student/candidates" class="nav-item active"><span class="nav-icon">🏅</span><span>Candidates</span></a>
+<a href="/student/vote" class="nav-item"><span class="nav-icon">🗳️</span><span>Vote</span></a>
+<a href="/student/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-section-label">My Account</div>
+<a href="/student/candidacy" class="nav-item"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
+{% endblock %}
+
+{% block content %}
+<!-- Filter bar -->
+<div class="card" style="margin-bottom:24px">
+  <div class="card-body" style="padding:14px 20px">
+    <div class="filter-bar">
+      <div style="display:flex;align-items:center;gap:8px;flex:1">
+        <label style="font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap">Election:</label>
+        <select class="form-control" id="election-select" onchange="onElectionChange()" style="max-width:300px">
+          <option value="">Loading elections…</option>
+        </select>
+      </div>
+      <input class="form-control search-input" id="search" placeholder="🔍 Search candidates…" oninput="filterCandidates()" style="max-width:260px">
+    </div>
+  </div>
+</div>
+
+<div id="candidates-container">
+  <div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-title">Loading candidates…</div></div>
+</div>
+
+<!-- Candidate Detail Modal -->
+<div class="modal-overlay" id="cand-modal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <div class="modal-title" id="cand-modal-title">Candidate Profile</div>
+      <button class="modal-close" onclick="iVote.closeModal('cand-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="cand-modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="iVote.closeModal('cand-modal')">Close</button>
+      <a href="/student/vote" class="btn btn-primary" id="cand-modal-vote-btn">Cast Your Vote →</a>
+    </div>
+  </div>
+</div>
+
+<script>
+let allCandidates = [];
+let electionData  = null;
+let allElections  = [];
+
+async function init() {
+  try {
+    allElections = await iVote.api.elections.getAll();
+    const sel = document.getElementById('election-select');
+    // Show elections that have candidates (nomination_open or later)
+    const visible = allElections.filter(e => ['nomination_open','voting_open','closed','results_published'].includes(e.status));
+    if (!visible.length) {
+      sel.innerHTML = '<option value="">No elections available</option>';
+      document.getElementById('candidates-container').innerHTML =
+        '<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-title">No elections available yet</div><div class="empty-text">Candidates will appear here once an election begins nominations.</div></div>';
+      return;
+    }
+    sel.innerHTML = '<option value="">— Select an election —</option>' +
+      visible.map(e => `<option value="${e.id}">${e.name} (${e.status.replace(/_/g,' ')})</option>`).join('');
+    // Auto-select: prefer voting_open, else first
+    const preferred = visible.find(e=>e.status==='voting_open') || visible[0];
+    sel.value = preferred.id;
+    await onElectionChange();
+  } catch(e) {
+    document.getElementById('candidates-container').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">${e.message}</div></div>`;
+  }
+}
+
+async function onElectionChange() {
+  const eid = document.getElementById('election-select').value;
+  if (!eid) {
+    document.getElementById('candidates-container').innerHTML =
+      '<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-title">Select an election above</div></div>';
+    return;
+  }
+  document.getElementById('candidates-container').innerHTML =
+    '<div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Loading candidates…</div></div>';
+  try {
+    electionData = allElections.find(e => e.id == eid);
+    allCandidates = [];
+    for (const pos of electionData.positions) {
+      const cands = await iVote.api.candidates.forPosition(pos.id);
+      cands.forEach(c => { c._posName = pos.name; c._posMax = pos.max_votes; });
+      allCandidates.push(...cands);
+    }
+    renderCandidates(allCandidates);
+  } catch(e) {
+    document.getElementById('candidates-container').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">${e.message}</div></div>`;
+  }
+}
+
+function renderCandidates(candidates) {
+  const cont = document.getElementById('candidates-container');
+  if (!candidates.length) {
+    cont.innerHTML = '<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-title">No approved candidates yet</div><div class="empty-text">Candidates will appear here once the Election Head approves their applications.</div></div>';
+    return;
+  }
+  // Group by position
+  const byPos = {};
+  candidates.forEach(c => {
+    const k = c._posName || ('Position '+c.position_id);
+    if (!byPos[k]) byPos[k] = { max: c._posMax, items: [] };
+    byPos[k].items.push(c);
+  });
+  let html = '';
+  for (const [posName, grp] of Object.entries(byPos)) {
+    html += `<div class="cand-pos-section">
+      <div class="cand-pos-header">
+        <div class="cand-pos-star">★</div>
+        <div>
+          <div class="cand-pos-title">${posName}</div>
+          <div class="cand-pos-sub">${grp.max > 1 ? `Vote for up to ${grp.max}` : 'Vote for 1 candidate'} · ${grp.items.length} candidate${grp.items.length!==1?'s':''}</div>
+        </div>
+      </div>
+      <div class="candidates-grid">
+        ${grp.items.map(c => `
+          <div class="candidate-card" onclick='viewCandidate(${JSON.stringify(c).replace(/'/g,"&#39;")})'>
+            <div class="candidate-photo">
+              ${c.photo_path ? `<img src="/${c.photo_path}" alt="${c.user.full_name}" onerror="this.parentElement.innerHTML='<span style=font-size:56px;opacity:0.3>${c.user.full_name[0]}</span>'">` : `<span style="font-size:56px;opacity:0.3">${c.user.full_name[0]}</span>`}
+            </div>
+            <div class="candidate-info">
+              <div class="candidate-name">${c.user.full_name}</div>
+              <div class="candidate-position">${posName}</div>
+              <div class="candidate-party">${c.party_affiliation || 'Independent Candidate'}</div>
+              <div class="candidate-manifesto">${c.manifesto || 'No manifesto provided.'}</div>
+              <div class="candidate-meta">
+                <span class="candidate-views">👁 ${c.profile_views} views</span>
+                <span style="font-size:12px;color:var(--crimson);font-weight:600">Read More →</span>
+              </div>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }
+  cont.innerHTML = html;
+}
+
+function filterCandidates() {
+  const q = document.getElementById('search').value.toLowerCase().trim();
+  if (!q) { renderCandidates(allCandidates); return; }
+  renderCandidates(allCandidates.filter(c =>
+    c.user.full_name.toLowerCase().includes(q) ||
+    (c.party_affiliation && c.party_affiliation.toLowerCase().includes(q)) ||
+    (c.manifesto && c.manifesto.toLowerCase().includes(q)) ||
+    (c._posName && c._posName.toLowerCase().includes(q))
+  ));
+}
+
+function viewCandidate(c) {
+  const votingOpen = electionData && electionData.status === 'voting_open';
+  document.getElementById('cand-modal-title').textContent = c.user.full_name;
+  document.getElementById('cand-modal-vote-btn').style.display = votingOpen ? '' : 'none';
+  document.getElementById('cand-modal-body').innerHTML = `
+    <div style="display:flex;gap:20px;margin-bottom:20px;align-items:flex-start">
+      <div style="width:110px;height:130px;border-radius:12px;background:linear-gradient(135deg,var(--navy),var(--navy-mid));flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;color:white;font-size:40px">
+        ${c.photo_path ? `<img src="/${c.photo_path}" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML='${c.user.full_name[0]}'">` : c.user.full_name[0]}
+      </div>
+      <div style="flex:1">
+        <div style="font-family:'Playfair Display',serif;font-size:22px;font-weight:700">${c.user.full_name}</div>
+        <div style="color:var(--crimson);font-weight:600;margin-top:4px">${c._posName || 'Candidate'}</div>
+        <div style="font-size:13px;color:var(--gray-400);margin-top:6px">${c.party_affiliation || 'Independent'} &nbsp;·&nbsp; ${c.user.faculty} &nbsp;·&nbsp; Year ${c.user.year}</div>
+        <div style="font-size:12px;color:var(--gray-400);margin-top:4px">👁 ${c.profile_views} profile views</div>
+        <div style="margin-top:12px">
+          ${c._posMax > 1 ? `<span class="badge" style="background:rgba(41,128,185,0.1);color:var(--info)">Multi-seat · Up to ${c._posMax} winners</span>` : ''}
+        </div>
+      </div>
+    </div>
+    <div style="font-weight:700;font-size:15px;margin-bottom:10px;font-family:'Playfair Display',serif">📜 Manifesto &amp; Agenda</div>
+    <div style="background:var(--off-white);padding:20px;border-radius:12px;line-height:1.8;color:var(--gray-600);font-size:14px;white-space:pre-wrap">${c.manifesto || 'No manifesto provided.'}</div>
+  `;
+  iVote.openModal('cand-modal');
+  // Track profile view
+  iVote.api.candidates.get(c.id).catch(()=>{});
+}
+
+init();
+</script>
+<style>
+.cand-pos-section{margin-bottom:36px}
+.cand-pos-header{display:flex;align-items:center;gap:14px;margin-bottom:18px;padding-bottom:14px;border-bottom:2px solid var(--navy)}
+.cand-pos-star{width:34px;height:34px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.cand-pos-title{font-family:'Playfair Display',serif;font-size:20px;font-weight:700}
+.cand-pos-sub{font-size:12px;color:var(--crimson);font-weight:600;margin-top:2px}
+</style>
+{% endblock %}
