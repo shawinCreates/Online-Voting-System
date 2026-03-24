@@ -1,191 +1,152 @@
 {% extends "base_app.html" %}
-{% block title %}Elections – iVote Admin{% endblock %}
-{% block page_id %}admin-elections{% endblock %}
+{% block title %}Elections — iVote Admin{% endblock %}
 {% block sidebar_role %}Election Head{% endblock %}
 {% block page_title %}Election Management{% endblock %}
-
 {% block sidebar_nav %}
-<div class="nav-section-label">Overview</div>
-<a href="/admin/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
-<div class="nav-section-label">Management</div>
-<a href="/admin/students" class="nav-item"><span class="nav-icon">👥</span><span>Students</span></a>
-<a href="/admin/elections" class="nav-item active"><span class="nav-icon">🗳️</span><span>Elections</span></a>
+<div class="nav-label">Overview</div>
+<a href="/admin/dashboard"  class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-label">Management</div>
+<a href="/admin/students"   class="nav-item"><span class="nav-icon">👥</span><span>Students</span></a>
+<a href="/admin/elections"  class="nav-item active"><span class="nav-icon">🗳️</span><span>Elections</span></a>
 <a href="/admin/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span></a>
-<a href="/admin/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
-<div class="nav-section-label">System</div>
-<a href="/admin/audit" class="nav-item"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
+<a href="/admin/results"    class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-label">System</div>
+<a href="/admin/audit"      class="nav-item"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
 {% endblock %}
-
 {% block content %}
-<div style="display:flex;justify-content:flex-end;margin-bottom:24px">
-  <button class="btn btn-primary" onclick="openModal('create-election-modal')">+ Create New Election</button>
+<div style="display:flex;justify-content:flex-end;margin-bottom:22px">
+  <button class="btn btn-primary" onclick="iVote.openModal('create-modal')">+ Create New Election</button>
 </div>
-
-<div id="elections-container"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Loading elections...</div></div></div>
+<div id="elections-container"><div class="empty"><div class="empty-icon">⏳</div><div class="empty-title">Loading elections…</div></div></div>
 
 <!-- Create Election Modal -->
-<div class="modal-overlay" id="create-election-modal">
+<div class="modal-overlay" id="create-modal">
   <div class="modal" style="max-width:680px">
-    <div class="modal-header"><div class="modal-title">Create New Election</div><button class="modal-close">✕</button></div>
+    <div class="modal-hd"><div class="modal-title">Create New Election</div><button class="modal-close">✕</button></div>
     <div class="modal-body">
-      <div class="form-group"><label class="form-label">Election Name <span>*</span></label><input class="form-control" id="e-name" placeholder="e.g. Student Union Election 2025"></div>
-      <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="e-desc" rows="2" placeholder="Brief description..."></textarea></div>
+      <div class="form-group"><label class="form-label">Election Name <span class="req">*</span></label><input class="form-control" id="e-name" placeholder="e.g. Student Union Election 2025"></div>
+      <div class="form-group"><label class="form-label">Description</label><textarea class="form-control" id="e-desc" rows="2" placeholder="Brief description…"></textarea></div>
       <div class="grid-2">
-        <div class="form-group"><label class="form-label">Nomination Start <span>*</span></label><input type="datetime-local" class="form-control" id="e-nom-start"></div>
-        <div class="form-group"><label class="form-label">Nomination End <span>*</span></label><input type="datetime-local" class="form-control" id="e-nom-end"></div>
+        <div class="form-group"><label class="form-label">Nomination Start <span class="req">*</span></label><input type="datetime-local" class="form-control" id="e-nom-start"></div>
+        <div class="form-group"><label class="form-label">Nomination End <span class="req">*</span></label><input type="datetime-local" class="form-control" id="e-nom-end"></div>
       </div>
       <div class="grid-2">
-        <div class="form-group"><label class="form-label">Voting Start <span>*</span></label><input type="datetime-local" class="form-control" id="e-vote-start"></div>
-        <div class="form-group"><label class="form-label">Voting End <span>*</span></label><input type="datetime-local" class="form-control" id="e-vote-end"></div>
+        <div class="form-group"><label class="form-label">Voting Start <span class="req">*</span></label><input type="datetime-local" class="form-control" id="e-vote-start"></div>
+        <div class="form-group"><label class="form-label">Voting End <span class="req">*</span></label><input type="datetime-local" class="form-control" id="e-vote-end"></div>
       </div>
       <div class="form-group">
         <label class="form-label">Positions</label>
         <div id="positions-list">
-          <div class="position-row" style="display:flex;gap:10px;margin-bottom:10px;align-items:center">
+          <div class="pos-row" style="display:flex;gap:10px;margin-bottom:10px;align-items:center">
             <input class="form-control" placeholder="Position name (e.g. President)" style="flex:2">
-            <input class="form-control" placeholder="Max winners" type="number" min="1" max="6" value="1" style="flex:0.5;max-width:80px" title="Max winners (1 for President, up to 6 for Members)">
-            <button onclick="this.closest('.position-row').remove()" style="background:none;border:none;color:var(--crimson);cursor:pointer;font-size:18px">✕</button>
+            <input class="form-control" type="number" min="1" max="10" value="1" style="flex:0 0 80px" title="Max winners">
+            <button onclick="this.closest('.pos-row').remove()" style="background:none;border:none;color:var(--crimson);cursor:pointer;font-size:18px;flex-shrink:0">✕</button>
           </div>
         </div>
-        <button class="btn btn-outline btn-sm" onclick="addPosition()">+ Add Position</button>
+        <button class="btn btn-outline btn-sm" onclick="addPos()">+ Add Position</button>
         <span class="form-hint">Set max winners to 1 for President/Secretary, up to 6 for Members</span>
       </div>
+      <div class="alert alert-info" style="margin-top:8px;margin-bottom:0">
+        ℹ️ Election phases transition <strong>automatically</strong> based on the dates you set.
+        Paillier HE keys are generated when voting opens. The tally runs automatically when voting closes.
+        Your only manual action is <strong>Publish Results</strong> after reviewing.
+      </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('create-election-modal')">Cancel</button>
+    <div class="modal-ft">
+      <button class="btn btn-outline" onclick="iVote.closeModal('create-modal')">Cancel</button>
       <button class="btn btn-primary" onclick="createElection()">Create Election</button>
     </div>
   </div>
 </div>
 
-<!-- Status Change Modal -->
-<div class="modal-overlay" id="status-modal">
-  <div class="modal" style="max-width:440px">
-    <div class="modal-header"><div class="modal-title">Change Election Status</div><button class="modal-close">✕</button></div>
-    <div class="modal-body">
-      <p style="color:var(--gray-600);margin-bottom:16px" id="status-modal-desc">Are you sure you want to change the status?</p>
-      <input type="hidden" id="status-election-id">
-      <input type="hidden" id="status-new-value">
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('status-modal')">Cancel</button>
-      <button class="btn btn-primary" onclick="confirmStatusChange()">Confirm</button>
-    </div>
-  </div>
-</div>
-
 <script>
-const STATUS_LABELS = { draft: 'Draft', nomination_open: 'Nominations Open', voting_open: 'Voting Open', closed: 'Closed', results_published: 'Results Published' };
-const STATUS_NEXT = { draft: ['nomination_open'], nomination_open: ['voting_open', 'draft'], voting_open: ['closed'], closed: ['results_published'], results_published: [] };
-
-async function loadElections() {
-  try {
-    const elections = await iVote.api.admin.elections.getAll();
-    const c = document.getElementById('elections-container');
-    if (!elections.length) {
-      c.innerHTML = '<div class="empty-state"><div class="empty-icon">🗳️</div><div class="empty-title">No elections yet</div><div class="empty-text">Create your first election above</div></div>';
-      return;
-    }
-    c.innerHTML = elections.map(e => `
-      <div class="card" style="margin-bottom:20px">
-        <div class="card-header">
-          <div>
-            <div class="card-title">${e.name}</div>
-            <div style="font-size:13px;color:var(--gray-400);margin-top:4px">${e.description || ''}</div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center">
-            ${iVote.statusBadge(e.status)}
-            ${e.candidates_locked ? '<span class="badge" style="background:rgba(13,27,42,0.08);color:var(--navy)">🔒 Locked</span>' : ''}
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="phase-timeline">
-            <div class="phase-item ${['nomination_open','voting_open','closed','results_published'].includes(e.status) ? 'done' : ''}">
-              <div class="phase-label">Nominations</div>
-              <div class="phase-date">${iVote.formatDateShort(e.nomination_start)} – ${iVote.formatDateShort(e.nomination_end)}</div>
-            </div>
-            <div class="phase-item ${e.status === 'voting_open' ? 'active' : ['closed','results_published'].includes(e.status) ? 'done' : ''}">
-              <div class="phase-label">Voting</div>
-              <div class="phase-date">${iVote.formatDateShort(e.voting_start)} – ${iVote.formatDateShort(e.voting_end)}</div>
-            </div>
-            <div class="phase-item ${e.status === 'results_published' ? 'active' : ''}">
-              <div class="phase-label">Results</div>
-              <div class="phase-date">${e.results_published_at ? iVote.formatDateShort(e.results_published_at) : 'Pending'}</div>
-            </div>
-          </div>
-          <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:16px">
-            <div style="font-size:13px"><strong>Positions:</strong> ${e.positions.map(p => `${p.name} (max ${p.max_votes})`).join(', ')}</div>
-          </div>
-          <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
-            ${STATUS_NEXT[e.status]?.map(ns => `<button class="btn btn-sm btn-navy" onclick="openStatusModal(${e.id}, '${ns}')">${ns === 'nomination_open' ? '📋 Open Nominations' : ns === 'voting_open' ? '🗳️ Open Voting' : ns === 'closed' ? '🔒 Close Election' : ns === 'results_published' ? '📊 Publish Results' : ns}</button>`).join('') || ''}
-            ${!e.candidates_locked && ['nomination_open','voting_open'].includes(e.status) ? `<button class="btn btn-sm btn-outline" onclick="lockCandidates(${e.id})">🔒 Lock Candidates</button>` : ''}
-            ${['closed','results_published'].includes(e.status) ? `<a href="/admin/results?election_id=${e.id}" class="btn btn-sm btn-gold">📊 View Results</a>` : ''}
-          </div>
-        </div>
-      </div>`).join('');
-  } catch(e) { iVote.showAlert('Error: ' + e.message, 'danger'); }
-}
-
-function addPosition() {
-  const div = document.createElement('div');
-  div.className = 'position-row';
-  div.style.cssText = 'display:flex;gap:10px;margin-bottom:10px;align-items:center';
-  div.innerHTML = `<input class="form-control" placeholder="Position name" style="flex:2"><input class="form-control" placeholder="Max" type="number" min="1" max="6" value="1" style="flex:0.5;max-width:80px"><button onclick="this.closest('.position-row').remove()" style="background:none;border:none;color:var(--crimson);cursor:pointer;font-size:18px">✕</button>`;
-  document.getElementById('positions-list').appendChild(div);
+function addPos() {
+  const d=document.createElement('div'); d.className='pos-row'; d.style.cssText='display:flex;gap:10px;margin-bottom:10px;align-items:center';
+  d.innerHTML='<input class="form-control" placeholder="Position name" style="flex:2"><input class="form-control" type="number" min="1" max="10" value="1" style="flex:0 0 80px"><button onclick="this.closest(\'.pos-row\').remove()" style="background:none;border:none;color:var(--crimson);cursor:pointer;font-size:18px;flex-shrink:0">✕</button>';
+  document.getElementById('positions-list').appendChild(d);
 }
 
 async function createElection() {
-  const positions = [...document.querySelectorAll('.position-row')].map(row => {
-    const inputs = row.querySelectorAll('input');
-    return { name: inputs[0].value.trim(), description: '', max_votes: parseInt(inputs[1].value) || 1 };
-  }).filter(p => p.name);
-  if (!positions.length) { iVote.showAlert('Add at least one position', 'warning'); return; }
+  const positions = [...document.querySelectorAll('.pos-row')].map(r=>{
+    const inputs=r.querySelectorAll('input');
+    return { name:inputs[0].value.trim(), max_votes:parseInt(inputs[1].value)||1 };
+  }).filter(p=>p.name);
+  if (!positions.length) { iVote.showAlert('Add at least one position','warning'); return; }
   const data = {
-    name: document.getElementById('e-name').value.trim(),
-    description: document.getElementById('e-desc').value,
+    name:             document.getElementById('e-name').value.trim(),
+    description:      document.getElementById('e-desc').value.trim()||null,
     nomination_start: document.getElementById('e-nom-start').value,
-    nomination_end: document.getElementById('e-nom-end').value,
-    voting_start: document.getElementById('e-vote-start').value,
-    voting_end: document.getElementById('e-vote-end').value,
+    nomination_end:   document.getElementById('e-nom-end').value,
+    voting_start:     document.getElementById('e-vote-start').value,
+    voting_end:       document.getElementById('e-vote-end').value,
     positions
   };
-  if (!data.name || !data.nomination_start || !data.voting_start) { iVote.showAlert('Fill all required fields', 'warning'); return; }
+  if (!data.name||!data.nomination_start||!data.voting_start) { iVote.showAlert('Please fill all required fields','warning'); return; }
   try {
-    await iVote.api.admin.elections.create(data);
-    closeModal('create-election-modal');
-    iVote.showAlert('Election created successfully!', 'success');
+    iVote.showSpinner();
+    await iVote.$.admin.elections.create(data);
+    iVote.hideSpinner(); iVote.closeModal('create-modal');
+    iVote.showAlert('Election created! It will automatically open for nominations at the scheduled time.','success');
     loadElections();
-  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+  } catch(e) { iVote.hideSpinner(); iVote.showAlert(e.message,'danger'); }
 }
 
-function openStatusModal(id, newStatus) {
-  const labels = { nomination_open: 'Open Nominations', voting_open: 'Open Voting', closed: 'Close Election', results_published: 'Publish Results', draft: 'Revert to Draft' };
-  document.getElementById('status-election-id').value = id;
-  document.getElementById('status-new-value').value = newStatus;
-  document.getElementById('status-modal-desc').textContent = `Are you sure you want to: ${labels[newStatus]}? This action will be logged.`;
-  openModal('status-modal');
-}
-
-async function confirmStatusChange() {
-  const id = document.getElementById('status-election-id').value;
-  const status = document.getElementById('status-new-value').value;
+async function loadElections() {
+  const cont = document.getElementById('elections-container');
   try {
-    await iVote.api.admin.elections.updateStatus(id, status);
-    closeModal('status-modal');
-    iVote.showAlert('Status updated!', 'success');
-    loadElections();
-  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+    const esc = iVote.esc;
+    const elections = await iVote.$.admin.elections.all();
+    if (!elections.length) { cont.innerHTML='<div class="empty"><div class="empty-icon">🗳️</div><div class="empty-title">No elections yet</div><div class="empty-text">Create your first election above</div></div>'; return; }
+    cont.innerHTML = elections.map(el=>`
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-hd">
+        <div>
+          <div class="card-title">${esc(el.name)}</div>
+          <div style="font-size:13px;color:var(--g400);margin-top:3px">${esc(el.description||'')}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          ${iVote.statusBadge(el.status)}
+          ${el.candidates_locked?'<span class="badge badge-closed">🔒 Locked</span>':''}
+          ${el.he_key_fingerprint?`<span class="he-badge">🔐 …${esc(el.he_key_fingerprint.slice(-16))}</span>`:''}
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="phase-bar">
+          <div class="phase-step ${['nomination_open','voting_open','closed','results_published'].includes(el.status)?'done':''}">
+            <div class="phase-step-lbl">Nominations</div>
+            <div class="phase-step-date">${iVote.fmtDateShort(el.nomination_start)} – ${iVote.fmtDateShort(el.nomination_end)}</div>
+          </div>
+          <div class="phase-step ${el.status==='voting_open'?'active':['closed','results_published'].includes(el.status)?'done':''}">
+            <div class="phase-step-lbl">Voting</div>
+            <div class="phase-step-date">${iVote.fmtDateShort(el.voting_start)} – ${iVote.fmtDateShort(el.voting_end)}</div>
+          </div>
+          <div class="phase-step ${el.status==='results_published'?'active':''}">
+            <div class="phase-step-lbl">Results</div>
+            <div class="phase-step-date">${el.results_published_at?iVote.fmtDateShort(el.results_published_at):'Pending'}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;margin-top:10px"><strong>Positions:</strong> ${el.positions.map(p=>esc(p.name)+` (max ${p.max_votes})`).join(', ')}</div>
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+          ${el.status==='nomination_open'&&!el.candidates_locked?`<button class="btn btn-sm btn-outline" onclick="lockCands(${el.id})">🔒 Lock Candidates</button>`:''}
+          ${el.status==='closed'&&el.he_tally_completed?`<button class="btn btn-sm btn-primary" onclick="publishResults(${el.id})">📊 Publish Results</button>`:''}
+          ${el.status==='closed'&&!el.he_tally_completed?`<div class="badge badge-pending" style="padding:6px 12px">⏳ Tally in progress…</div>`:''}
+          ${['closed','results_published'].includes(el.status)?`<a href="/admin/results?id=${el.id}" class="btn btn-sm btn-gold">📊 View Results</a>`:''}
+        </div>
+      </div>
+    </div>`).join('');
+  } catch(err) { iVote.showAlert(err.message,'danger'); }
 }
 
-async function lockCandidates(id) {
-  if (!confirm('Lock the candidate list? No new candidates can be added after this.')) return;
-  try {
-    await iVote.api.admin.elections.lockCandidates(id);
-    iVote.showAlert('Candidates locked!', 'success');
-    loadElections();
-  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+async function lockCands(id) {
+  if (!confirm('Lock the candidate list? No new applications can be added after this.')) return;
+  try { await iVote.$.admin.elections.lock(id); iVote.showAlert('Candidates locked!','success'); loadElections(); }
+  catch(e) { iVote.showAlert(e.message,'danger'); }
 }
-
+async function publishResults(id) {
+  if (!confirm('Publish election results? Students will be able to see the results immediately.')) return;
+  try { iVote.showSpinner(); await iVote.$.admin.elections.publish(id); iVote.hideSpinner(); iVote.showAlert('Results published to students!','success'); loadElections(); }
+  catch(e) { iVote.hideSpinner(); iVote.showAlert(e.message,'danger'); }
+}
 loadElections();
 </script>
 {% endblock %}

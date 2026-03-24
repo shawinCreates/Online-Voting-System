@@ -1,181 +1,98 @@
 {% extends "base_app.html" %}
-{% block title %}Admin Dashboard – iVote{% endblock %}
-{% block page_id %}admin-dashboard{% endblock %}
+{% block title %}Dashboard — iVote Admin{% endblock %}
 {% block sidebar_role %}Election Head{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
-
 {% block sidebar_nav %}
-<div class="nav-section-label">Overview</div>
-<a href="/admin/dashboard" class="nav-item active"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
-<div class="nav-section-label">Management</div>
-<a href="/admin/students" class="nav-item"><span class="nav-icon">👥</span><span>Students</span> <span class="nav-badge" id="nav-pending-students"></span></a>
-<a href="/admin/elections" class="nav-item"><span class="nav-icon">🗳️</span><span>Elections</span></a>
-<a href="/admin/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span> <span class="nav-badge" id="nav-pending-cands"></span></a>
-<a href="/admin/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
-<div class="nav-section-label">System</div>
-<a href="/admin/audit" class="nav-item"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
+<div class="nav-label">Overview</div>
+<a href="/admin/dashboard"  class="nav-item active"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-label">Management</div>
+<a href="/admin/students"   class="nav-item"><span class="nav-icon">👥</span><span>Students</span><span class="nav-badge" id="nb-s"></span></a>
+<a href="/admin/elections"  class="nav-item"><span class="nav-icon">🗳️</span><span>Elections</span></a>
+<a href="/admin/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span><span class="nav-badge" id="nb-c"></span></a>
+<a href="/admin/results"    class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-label">System</div>
+<a href="/admin/audit"      class="nav-item"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
 {% endblock %}
-
 {% block content %}
-<!-- Stat cards -->
 <div class="stats-grid" id="stats-grid">
-  <div class="stat-card navy skeleton" style="height:120px"></div>
-  <div class="stat-card crimson skeleton" style="height:120px"></div>
-  <div class="stat-card gold skeleton" style="height:120px"></div>
-  <div class="stat-card success skeleton" style="height:120px"></div>
+  <div class="stat-card navy skeleton" style="height:110px"></div>
+  <div class="stat-card red skeleton"  style="height:110px"></div>
+  <div class="stat-card gold skeleton" style="height:110px"></div>
+  <div class="stat-card green skeleton"style="height:110px"></div>
 </div>
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px">
-  <!-- Pending Verifications -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-bottom:22px">
   <div class="card">
-    <div class="card-header">
-      <div class="card-title">⏳ Pending Verifications</div>
-      <a href="/admin/students" class="btn btn-sm btn-outline">View All</a>
-    </div>
-    <div class="card-body" id="pending-students-list" style="padding:0">
-      <div class="empty-state" style="padding:32px"><div class="empty-icon">⏳</div><div class="empty-title" style="font-size:16px">Loading…</div></div>
-    </div>
+    <div class="card-hd"><div class="card-title">⏳ Pending Verifications</div><a href="/admin/students" class="btn btn-sm btn-outline">View All</a></div>
+    <div id="ps-list" style="min-height:80px"></div>
   </div>
-  <!-- Pending Candidates -->
   <div class="card">
-    <div class="card-header">
-      <div class="card-title">🏅 Pending Candidates</div>
-      <a href="/admin/candidates" class="btn btn-sm btn-outline">View All</a>
-    </div>
-    <div class="card-body" id="pending-cands-list" style="padding:0">
-      <div class="empty-state" style="padding:32px"><div class="empty-icon">⏳</div><div class="empty-title" style="font-size:16px">Loading…</div></div>
-    </div>
+    <div class="card-hd"><div class="card-title">🏅 Pending Candidates</div><a href="/admin/candidates" class="btn btn-sm btn-outline">View All</a></div>
+    <div id="pc-list" style="min-height:80px"></div>
   </div>
 </div>
-
-<!-- Elections -->
 <div class="card">
-  <div class="card-header">
-    <div class="card-title">🗳️ All Elections</div>
-    <a href="/admin/elections" class="btn btn-sm btn-primary">+ New Election</a>
-  </div>
-  <div id="elections-list" style="padding:0">
-    <div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Loading…</div></div>
-  </div>
+  <div class="card-hd"><div class="card-title">🗳️ All Elections</div><a href="/admin/elections" class="btn btn-sm btn-primary">+ New Election</a></div>
+  <div id="el-list"></div>
 </div>
 {% endblock %}
-
 {% block scripts %}
 <script>
-async function loadDashboard() {
+async function loadDash() {
   try {
-    const [stats, students, cands, elections] = await Promise.all([
-      iVote.api.admin.stats(),
-      iVote.api.admin.students.pending(),
-      iVote.api.admin.candidates.pending(),
-      iVote.api.admin.elections.getAll()
+    const esc = iVote.esc;
+    const [stats,students,cands,elections] = await Promise.all([
+      iVote.$.admin.stats(),
+      iVote.$.admin.students.pending(),
+      iVote.$.admin.candidates.pending(),
+      iVote.$.admin.elections.all()
     ]);
-
-    // Stats
     document.getElementById('stats-grid').innerHTML = `
-      <div class="stat-card navy">
-        <div class="stat-icon">👥</div>
-        <div class="stat-value">${stats.total_students}</div>
-        <div class="stat-label">Total Students</div>
-      </div>
-      <div class="stat-card crimson">
-        <div class="stat-icon">⏳</div>
-        <div class="stat-value">${stats.pending_verifications}</div>
-        <div class="stat-label">Pending Verification</div>
-      </div>
-      <div class="stat-card gold">
-        <div class="stat-icon">🗳️</div>
-        <div class="stat-value">${stats.active_elections}</div>
-        <div class="stat-label">Active Elections</div>
-      </div>
-      <div class="stat-card success">
-        <div class="stat-icon">✅</div>
-        <div class="stat-value">${stats.total_votes_cast}</div>
-        <div class="stat-label">Total Votes Cast</div>
-      </div>`;
-
-    // Nav badges
-    const ps = document.getElementById('nav-pending-students');
-    const pc = document.getElementById('nav-pending-cands');
-    if (ps) ps.textContent = stats.pending_verifications || '';
-    if (pc) pc.textContent = stats.pending_candidates || '';
-
-    // Pending students list
-    const sEl = document.getElementById('pending-students-list');
-    if (!students.length) {
-      sEl.innerHTML = '<div class="empty-state" style="padding:28px"><div class="empty-icon" style="font-size:32px">✅</div><div class="empty-title" style="font-size:15px">No pending verifications</div></div>';
-    } else {
-      sEl.innerHTML = students.slice(0,6).map((s,i)=>`
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;${i<Math.min(students.length,6)-1?'border-bottom:1px solid var(--gray-100)':''}">
-          <div>
-            <div style="font-weight:600;font-size:14px">${s.full_name}</div>
-            <div style="font-size:12px;color:var(--gray-400)">${s.faculty} · Year ${s.year} · ${s.tu_registration_number}</div>
-          </div>
-          <div style="display:flex;gap:6px">
-            <button class="btn btn-sm btn-success" onclick="quickVerify(${s.id},this)" title="Verify">✓ Verify</button>
-          </div>
-        </div>`).join('') +
-        (students.length > 6 ? `<div style="padding:10px 20px;font-size:13px;color:var(--gray-400);text-align:center">${students.length-6} more pending — <a href="/admin/students">view all</a></div>` : '');
-    }
-
-    // Pending candidates list
-    const cEl = document.getElementById('pending-cands-list');
-    if (!cands.length) {
-      cEl.innerHTML = '<div class="empty-state" style="padding:28px"><div class="empty-icon" style="font-size:32px">✅</div><div class="empty-title" style="font-size:15px">No pending candidates</div></div>';
-    } else {
-      cEl.innerHTML = cands.slice(0,6).map((c,i)=>`
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;${i<Math.min(cands.length,6)-1?'border-bottom:1px solid var(--gray-100)':''}">
-          <div style="display:flex;align-items:center;gap:10px">
-            <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--navy),var(--navy-mid));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:13px;flex-shrink:0">${c.user.full_name[0]}</div>
-            <div>
-              <div style="font-weight:600;font-size:14px">${c.user.full_name}</div>
-              <div style="font-size:12px;color:var(--gray-400)">${c.position?c.position.name:'Position #'+c.position_id} · ${c.user.faculty}</div>
-            </div>
-          </div>
-          <a href="/admin/candidates" class="btn btn-sm btn-outline">Review →</a>
-        </div>`).join('') +
-        (cands.length > 6 ? `<div style="padding:10px 20px;font-size:13px;color:var(--gray-400);text-align:center">${cands.length-6} more — <a href="/admin/candidates">view all</a></div>` : '');
-    }
-
-    // Elections list
-    const eEl = document.getElementById('elections-list');
-    if (!elections.length) {
-      eEl.innerHTML = '<div class="empty-state"><div class="empty-icon">🗳️</div><div class="empty-title">No elections yet</div><div class="empty-text">Create your first election from the Elections page</div></div>';
-    } else {
-      eEl.innerHTML = `<div class="table-container"><table>
-        <thead><tr><th>Election</th><th>Voting Period</th><th>Status</th><th>Positions</th><th>Actions</th></tr></thead>
-        <tbody>${elections.map(e=>`<tr>
-          <td>
-            <div style="font-weight:600">${e.name}</div>
-            <div style="font-size:12px;color:var(--gray-400);margin-top:2px">${e.description||''}</div>
-          </td>
-          <td style="font-size:13px">
-            <div>${iVote.formatDateShort(e.voting_start)}</div>
-            <div style="color:var(--gray-400)">→ ${iVote.formatDateShort(e.voting_end)}</div>
-          </td>
-          <td>${iVote.statusBadge(e.status)}${e.candidates_locked?'<br><span class="badge" style="background:rgba(13,27,42,0.08);color:var(--navy);margin-top:4px">🔒 Locked</span>':''}</td>
-          <td style="font-size:13px">${e.positions.map(p=>p.name).join(', ')}</td>
-          <td><a href="/admin/elections" class="btn btn-sm btn-outline">Manage</a></td>
-        </tr>`).join('')}</tbody>
-      </table></div>`;
-    }
-  } catch(e) {
-    iVote.showAlert('Error loading dashboard: ' + e.message, 'danger');
-  }
+      <div class="stat-card navy"><div class="stat-icon">👥</div><div class="stat-value">${stats.total_students}</div><div class="stat-label">Total Students</div></div>
+      <div class="stat-card red"><div class="stat-icon">⏳</div><div class="stat-value">${stats.pending_verifications}</div><div class="stat-label">Pending Verification</div></div>
+      <div class="stat-card gold"><div class="stat-icon">🗳️</div><div class="stat-value">${stats.active_elections}</div><div class="stat-label">Active Elections</div></div>
+      <div class="stat-card green"><div class="stat-icon">🗳️</div><div class="stat-value">${stats.total_votes_cast}</div><div class="stat-label">Votes Cast</div></div>`;
+    const nbs = document.getElementById('nb-s'); if(nbs) nbs.textContent = stats.pending_verifications||'';
+    const nbc = document.getElementById('nb-c'); if(nbc) nbc.textContent = stats.pending_candidates||'';
+    // Pending students
+    const se = document.getElementById('ps-list');
+    se.innerHTML = students.length ? students.slice(0,5).map((s,i)=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 20px;${i<Math.min(students.length,5)-1?'border-bottom:1px solid var(--g100)':''}">
+        <div><div style="font-weight:600;font-size:14px">${esc(s.full_name)}</div>
+        <div style="font-size:12px;color:var(--g400)">${esc(s.faculty)} · Year ${s.year} · ${esc(s.tu_registration_number)}</div></div>
+        <button class="btn btn-sm btn-success" onclick="verifyS(${s.id},this)">✓ Verify</button>
+      </div>`).join('')+(students.length>5?`<div style="padding:8px 20px;font-size:12px;color:var(--g400);text-align:center">${students.length-5} more · <a href="/admin/students">view all</a></div>`:'')
+      : '<div class="empty" style="padding:24px"><div class="empty-icon" style="font-size:26px">✅</div><div class="empty-title" style="font-size:14px">No pending verifications</div></div>';
+    // Pending candidates
+    const ce = document.getElementById('pc-list');
+    ce.innerHTML = cands.length ? cands.slice(0,5).map((c,i)=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 20px;${i<Math.min(cands.length,5)-1?'border-bottom:1px solid var(--g100)':''}">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--navy),var(--navy-mid));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:13px">${esc(c.user.full_name[0])}</div>
+          <div><div style="font-weight:600;font-size:14px">${esc(c.user.full_name)}</div>
+          <div style="font-size:12px;color:var(--g400)">${c.position?esc(c.position.name):'—'} · ${esc(c.user.faculty)}</div></div>
+        </div>
+        <a href="/admin/candidates" class="btn btn-sm btn-outline">Review →</a>
+      </div>`).join('')+(cands.length>5?`<div style="padding:8px 20px;font-size:12px;color:var(--g400);text-align:center">${cands.length-5} more · <a href="/admin/candidates">view all</a></div>`:'')
+      : '<div class="empty" style="padding:24px"><div class="empty-icon" style="font-size:26px">✅</div><div class="empty-title" style="font-size:14px">No pending candidates</div></div>';
+    // Elections table
+    const ee = document.getElementById('el-list');
+    ee.innerHTML = elections.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Election</th><th>Voting Period</th><th>Status</th><th>HE Keys</th><th>Actions</th></tr></thead>
+      <tbody>${elections.map(el=>`<tr>
+        <td><strong>${esc(el.name)}</strong><br><span style="font-size:12px;color:var(--g400)">${el.positions.length} position(s)</span></td>
+        <td style="font-size:13px">${iVote.fmtDateShort(el.voting_start)} → ${iVote.fmtDateShort(el.voting_end)}</td>
+        <td>${iVote.statusBadge(el.status)}</td>
+        <td>${el.he_key_fingerprint?`<span class="he-badge">🔐 …${esc(el.he_key_fingerprint.slice(-16))}</span>`:'<span style="font-size:12px;color:var(--g400)">—</span>'}</td>
+        <td><a href="/admin/elections" class="btn btn-sm btn-outline">Manage</a></td>
+      </tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty"><div class="empty-icon">🗳️</div><div class="empty-title">No elections yet</div><div class="empty-text">Create your first election on the Elections page</div></div>';
+  } catch(err) { iVote.showAlert('Error: '+err.message,'danger'); }
 }
-
-async function quickVerify(id, btn) {
-  btn.disabled = true; btn.textContent = '…';
-  try {
-    await iVote.api.admin.students.verify(id);
-    iVote.showAlert('Student verified!', 'success');
-    loadDashboard();
-  } catch(e) {
-    btn.disabled = false; btn.textContent = '✓ Verify';
-    iVote.showAlert(e.message, 'danger');
-  }
+async function verifyS(id, btn) {
+  btn.disabled=true; btn.textContent='…';
+  try { await iVote.$.admin.students.verify(id); iVote.showAlert('Student verified!','success'); loadDash(); }
+  catch(err) { btn.disabled=false; btn.textContent='✓ Verify'; iVote.showAlert(err.message,'danger'); }
 }
-
-loadDashboard();
+loadDash();
 </script>
 {% endblock %}

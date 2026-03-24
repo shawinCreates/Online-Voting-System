@@ -1,225 +1,155 @@
 {% extends "base_app.html" %}
-{% block title %}My Candidacy – iVote{% endblock %}
-{% block page_id %}student-candidacy{% endblock %}
+{% block title %}My Candidacy — iVote{% endblock %}
 {% block sidebar_role %}Student Portal{% endblock %}
 {% block page_title %}My Candidacy{% endblock %}
-
 {% block sidebar_nav %}
-<div class="nav-section-label">Participation</div>
-<a href="/student/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-label">Participation</div>
+<a href="/student/dashboard"  class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
 <a href="/student/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span></a>
-<a href="/student/vote" class="nav-item"><span class="nav-icon">🗳️</span><span>Vote</span></a>
-<a href="/student/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
-<div class="nav-section-label">My Account</div>
-<a href="/student/candidacy" class="nav-item active"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
+<a href="/student/vote"       class="nav-item"><span class="nav-icon">🗳️</span><span>Vote</span></a>
+<a href="/student/results"    class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-label">My Account</div>
+<a href="/student/candidacy"  class="nav-item active"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
 {% endblock %}
-
 {% block content %}
-<div id="candidacy-content">
-  <div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">Loading…</div></div>
+<div id="cand-content">
+  <div class="empty"><div class="empty-icon">⏳</div><div class="empty-title">Loading…</div></div>
 </div>
 
 <!-- Apply Modal -->
 <div class="modal-overlay" id="apply-modal">
   <div class="modal" style="max-width:620px">
-    <div class="modal-header">
-      <div class="modal-title">📋 Apply for Candidacy</div>
-      <button class="modal-close" onclick="iVote.closeModal('apply-modal')">✕</button>
-    </div>
+    <div class="modal-hd"><div class="modal-title">📋 Apply for Candidacy</div><button class="modal-close">✕</button></div>
     <div class="modal-body">
       <div class="form-group">
-        <label class="form-label">Position <span>*</span></label>
-        <select class="form-control" id="apply-position">
-          <option value="">Select a position…</option>
-        </select>
+        <label class="form-label">Position <span class="req">*</span></label>
+        <select class="form-control" id="ap-pos"><option value="">Select a position…</option></select>
       </div>
       <div class="form-group">
-        <label class="form-label">Party / Affiliation <span style="color:var(--gray-400);font-weight:400">(optional)</span></label>
-        <input type="text" class="form-control" id="apply-party" placeholder="e.g. Progressive Students Union (leave blank for Independent)">
+        <label class="form-label">Party / Affiliation <span style="font-weight:400;color:var(--g400)">(optional)</span></label>
+        <input type="text" class="form-control" id="ap-party" placeholder="e.g. Progressive Students Union (leave blank for Independent)">
       </div>
       <div class="form-group">
-        <label class="form-label">Manifesto / Agenda <span>*</span></label>
-        <textarea class="form-control" id="apply-manifesto" rows="7"
-          placeholder="Describe your goals, plans, and why students should vote for you. Be specific about what changes you'll make…"></textarea>
-        <span class="form-hint">Be clear, specific, and inspiring. This is what voters will read.</span>
+        <label class="form-label">Manifesto / Agenda <span class="req">*</span></label>
+        <textarea class="form-control" id="ap-manifesto" rows="7" placeholder="Describe your goals, plans, and why students should vote for you. Be specific about what changes you'll make…"></textarea>
+        <span class="form-hint">This is what voters will read. Be clear, specific, and inspiring.</span>
       </div>
       <div class="form-group">
-        <label class="form-label">Profile Photo <span>*</span></label>
-        <label class="file-upload" for="apply-photo" id="photo-drop">
-          <input type="file" id="apply-photo" accept="image/jpeg,image/png,image/jpg">
-          <div class="file-upload-icon" id="photo-icon">📷</div>
-          <div class="file-upload-text" id="photo-text">Click to upload JPG or PNG (max 5MB)</div>
-          <img id="photo-preview" style="display:none;max-width:140px;margin-top:12px;border-radius:10px;border:2px solid var(--gray-200)">
+        <label class="form-label">Profile Photo <span class="req">*</span></label>
+        <label class="file-zone" for="ap-photo">
+          <input type="file" id="ap-photo" accept="image/jpeg,image/png,image/jpg">
+          <div class="file-zone-icon" id="fz-icon">📷</div>
+          <div class="file-zone-text" id="fz-text">Click to upload JPG or PNG (max 5 MB)</div>
+          <img id="fz-preview" style="display:none;max-width:140px;margin:12px auto 0;border-radius:10px;border:2px solid var(--g200)">
         </label>
       </div>
-      <div id="apply-error" class="alert alert-danger" style="display:none"></div>
+      <div id="apply-err" class="alert alert-danger" style="display:none"></div>
     </div>
-    <div class="modal-footer">
+    <div class="modal-ft">
       <button class="btn btn-outline" onclick="iVote.closeModal('apply-modal')">Cancel</button>
-      <button class="btn btn-primary" id="apply-submit-btn" onclick="applyForCandidacy()">Submit Application</button>
+      <button class="btn btn-primary" id="ap-submit" onclick="applyForCandidacy()">Submit Application</button>
     </div>
   </div>
 </div>
 
 <script>
-let nominationElection = null;
-let allElections = [];
+let nomElection=null;
 
-document.getElementById('apply-photo').addEventListener('change', function() {
-  const file = this.files[0];
-  if (!file) return;
-  if (file.size > 5*1024*1024) { showApplyError('File must be smaller than 5MB'); this.value=''; return; }
-  document.getElementById('photo-icon').textContent = '✅';
-  document.getElementById('photo-text').textContent = file.name;
-  const img = document.getElementById('photo-preview');
-  img.src = URL.createObjectURL(file);
-  img.style.display = 'block';
-  hideApplyError();
+document.getElementById('ap-photo').addEventListener('change',function(){
+  const f=this.files[0]; if(!f) return;
+  if(f.size>5*1024*1024){showErr('File must be smaller than 5 MB');this.value='';return;}
+  document.getElementById('fz-icon').textContent='✅';
+  document.getElementById('fz-text').textContent=f.name;
+  const img=document.getElementById('fz-preview');
+  img.src=URL.createObjectURL(f); img.style.display='block'; clearErr();
 });
 
-function showApplyError(msg) {
-  const el = document.getElementById('apply-error');
-  el.textContent = msg; el.style.display = 'flex';
-}
-function hideApplyError() {
-  document.getElementById('apply-error').style.display = 'none';
-}
+function showErr(msg){const el=document.getElementById('apply-err');el.textContent=msg;el.style.display='flex';}
+function clearErr(){document.getElementById('apply-err').style.display='none';}
 
-async function loadCandidacyPage() {
+async function loadPage() {
   try {
-    const [myCandidacies, elections] = await Promise.all([
-      iVote.api.candidates.myCandidacy(),
-      iVote.api.elections.getAll()
-    ]);
-    allElections = elections;
-    nominationElection = elections.find(e => e.status === 'nomination_open');
-    const cont = document.getElementById('candidacy-content');
-    let html = '';
-
-    // Nomination open banner
-    if (nominationElection) {
-      html += `<div class="alert alert-info" style="margin-bottom:24px">
-        📋 <strong>Nominations are open</strong> for <em>${nominationElection.name}</em>.
-        ${!nominationElection.candidates_locked ? ' Apply for a position now!' : ' The candidate list has been locked.'}
-      </div>`;
+    const [mine,elections]=await Promise.all([iVote.$.candidates.mine(),iVote.$.elections.all()]);
+    nomElection=elections.find(e=>e.status==='nomination_open');
+    const cont=document.getElementById('cand-content');
+    const e = iVote.esc;
+    let html='';
+    if (nomElection) {
+      html+=`<div class="alert alert-info" style="margin-bottom:22px">📋 <strong>Nominations are open</strong> for <em>${e(nomElection.name)}</em>.${!nomElection.candidates_locked?' Apply for a position now!':' The candidate list has been locked.'}</div>`;
     }
-
-    // My applications table
-    if (myCandidacies.length) {
-      html += `<div class="card" style="margin-bottom:24px">
-        <div class="card-header">
-          <div class="card-title">My Applications</div>
-          <span style="font-size:13px;color:var(--gray-400)">${myCandidacies.length} application${myCandidacies.length!==1?'s':''}</span>
-        </div>
-        <div class="table-container"><table>
-          <thead><tr><th>Position</th><th>Party/Affiliation</th><th>Applied</th><th>Status</th><th>Manifesto Preview</th></tr></thead>
-          <tbody>
-            ${myCandidacies.map(c=>`<tr>
-              <td><strong>${c.position?c.position.name:'Position #'+c.position_id}</strong></td>
-              <td>${c.party_affiliation||'<span style="color:var(--gray-400)">Independent</span>'}</td>
-              <td style="font-size:13px;white-space:nowrap">${iVote.formatDateShort(c.applied_at)}</td>
-              <td>
-                ${iVote.approvalBadge(c.approval_status)}
-                ${c.rejection_reason?`<div style="font-size:11px;color:var(--crimson);margin-top:3px">↳ ${c.rejection_reason}</div>`:''}
-              </td>
-              <td style="font-size:13px;color:var(--gray-600);max-width:240px">
-                <div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${c.manifesto||'—'}</div>
-              </td>
-            </tr>`).join('')}
+    if (mine.length) {
+      html+=`<div class="card" style="margin-bottom:22px">
+        <div class="card-hd"><div class="card-title">My Applications</div><span style="font-size:13px;color:var(--g400)">${mine.length} application${mine.length!==1?'s':''}</span></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Position</th><th>Party</th><th>Applied</th><th>Status</th><th>Manifesto Preview</th></tr></thead>
+          <tbody>${mine.map(c=>`<tr>
+            <td><strong>${c.position?e(c.position.name):'Position #'+c.position_id}</strong></td>
+            <td>${c.party_affiliation?e(c.party_affiliation):'<span style="color:var(--g400)">Independent</span>'}</td>
+            <td style="font-size:13px;white-space:nowrap">${iVote.fmtDateShort(c.applied_at)}</td>
+            <td>${iVote.approvalBadge(c.approval_status)}${c.rejection_reason?`<div style="font-size:11px;color:var(--crimson);margin-top:3px">↳ ${e(c.rejection_reason)}</div>`:''}</td>
+            <td style="font-size:13px;color:var(--g600);max-width:220px"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${e(c.manifesto||'—')}</div></td>
+          </tr>`).join('')}
           </tbody>
         </table></div>
       </div>`;
     }
-
-    // Apply CTA
-    if (nominationElection && !nominationElection.candidates_locked) {
-      html += `<div class="card">
-        <div class="card-body" style="text-align:center;padding:48px 32px">
-          <div style="font-size:52px;margin-bottom:18px">🏅</div>
-          <div style="font-family:'Playfair Display',serif;font-size:24px;font-weight:700;margin-bottom:10px">Run for a Position</div>
-          <p style="color:var(--gray-600);margin-bottom:28px;max-width:440px;margin-left:auto;margin-right:auto">
-            Apply to contest in <strong>${nominationElection.name}</strong>. Your profile will be reviewed by the Election Head and published for voters to see.
-          </p>
-          <button class="btn btn-primary btn-lg" onclick="openApplyModal()">📋 Apply for Candidacy</button>
-        </div>
-      </div>`;
-    } else if (!myCandidacies.length && !nominationElection) {
-      html += `<div class="empty-state">
-        <div class="empty-icon">🏅</div>
-        <div class="empty-title">No candidacy applications</div>
-        <div class="empty-text">You haven't applied for any candidacy. Applications can be submitted during the nomination period when the Election Head opens nominations.</div>
-      </div>`;
-    } else if (!myCandidacies.length && nominationElection && nominationElection.candidates_locked) {
-      html += `<div class="empty-state">
-        <div class="empty-icon">🔒</div>
-        <div class="empty-title">Candidate list locked</div>
-        <div class="empty-text">The nomination period has ended and the candidate list for ${nominationElection.name} has been locked.</div>
-      </div>`;
+    if (nomElection&&!nomElection.candidates_locked) {
+      html+=`<div class="card"><div class="card-body" style="text-align:center;padding:48px 32px">
+        <div style="font-size:52px;margin-bottom:18px">🏅</div>
+        <div style="font-family:'Playfair Display',serif;font-size:24px;font-weight:700;margin-bottom:10px">Run for a Position</div>
+        <p style="color:var(--g600);margin-bottom:26px;max-width:440px;margin-left:auto;margin-right:auto">
+          Apply to contest in <strong>${e(nomElection.name)}</strong>. Your profile will be reviewed by the Election Head and published to voters once approved.
+        </p>
+        <button class="btn btn-primary btn-lg" onclick="openApply()">📋 Apply for Candidacy</button>
+      </div></div>`;
+    } else if (!mine.length&&!nomElection) {
+      html+=`<div class="empty"><div class="empty-icon">🏅</div><div class="empty-title">No candidacy applications</div><div class="empty-text">Applications can be submitted during the nomination period. Check back when nominations open.</div></div>`;
+    } else if (!mine.length&&nomElection&&nomElection.candidates_locked) {
+      html+=`<div class="empty"><div class="empty-icon">🔒</div><div class="empty-title">Candidate list locked</div><div class="empty-text">The nomination period for ${e(nomElection.name)} has ended.</div></div>`;
     }
-
-    cont.innerHTML = html;
-  } catch(e) {
-    document.getElementById('candidacy-content').innerHTML =
-      `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">Error loading page</div><div class="empty-text">${e.message}</div></div>`;
-  }
+    cont.innerHTML=html;
+  } catch(err) { document.getElementById('cand-content').innerHTML=`<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-title">Error loading page</div></div>`; }
 }
 
-function openApplyModal() {
-  if (!nominationElection) { iVote.showAlert('No active nomination period', 'warning'); return; }
-  const sel = document.getElementById('apply-position');
-  sel.innerHTML = '<option value="">Select a position…</option>';
-  nominationElection.positions.forEach(pos => {
-    const o = document.createElement('option');
-    o.value = pos.id;
-    o.textContent = pos.name + (pos.max_votes > 1 ? ` (up to ${pos.max_votes} winners)` : '');
-    sel.appendChild(o);
-  });
-  document.getElementById('apply-manifesto').value = '';
-  document.getElementById('apply-party').value = '';
-  document.getElementById('apply-photo').value = '';
-  document.getElementById('photo-icon').textContent = '📷';
-  document.getElementById('photo-text').textContent = 'Click to upload JPG or PNG (max 5MB)';
-  document.getElementById('photo-preview').style.display = 'none';
-  hideApplyError();
+function openApply() {
+  if (!nomElection) { iVote.showAlert('No active nomination period','warning'); return; }
+  const sel=document.getElementById('ap-pos');
+  sel.innerHTML='<option value="">Select a position…</option>';
+  nomElection.positions.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name+(p.max_votes>1?` (up to ${p.max_votes} winners)`:'');sel.appendChild(o);});
+  document.getElementById('ap-manifesto').value='';
+  document.getElementById('ap-party').value='';
+  document.getElementById('ap-photo').value='';
+  document.getElementById('fz-icon').textContent='📷';
+  document.getElementById('fz-text').textContent='Click to upload JPG or PNG (max 5 MB)';
+  document.getElementById('fz-preview').style.display='none';
+  clearErr();
   iVote.openModal('apply-modal');
 }
 
 async function applyForCandidacy() {
-  const posId    = document.getElementById('apply-position').value;
-  const manifesto= document.getElementById('apply-manifesto').value.trim();
-  const photo    = document.getElementById('apply-photo').files[0];
-  if (!posId)    { showApplyError('Please select a position.'); return; }
-  if (!manifesto){ showApplyError('Please write your manifesto / agenda.'); return; }
-  if (!photo)    { showApplyError('Please upload a profile photo.'); return; }
-
-  const fd = new FormData();
-  fd.append('position_id', posId);
-  fd.append('manifesto', manifesto);
-  fd.append('party_affiliation', document.getElementById('apply-party').value);
-  fd.append('photo', photo);
-
-  const btn = document.getElementById('apply-submit-btn');
-  btn.disabled = true; btn.textContent = 'Submitting…';
+  const posId    =document.getElementById('ap-pos').value;
+  const manifesto=document.getElementById('ap-manifesto').value.trim();
+  const photo    =document.getElementById('ap-photo').files[0];
+  if (!posId)    { showErr('Please select a position.'); return; }
+  if (!manifesto){ showErr('Please write your manifesto / agenda.'); return; }
+  if (!photo)    { showErr('Please upload a profile photo.'); return; }
+  const fd=new FormData();
+  fd.append('position_id',posId);
+  fd.append('manifesto',manifesto);
+  fd.append('party_affiliation',document.getElementById('ap-party').value);
+  fd.append('photo',photo);
+  const btn=document.getElementById('ap-submit');
+  btn.disabled=true; btn.textContent='Submitting…';
   iVote.showSpinner();
   try {
-    const res = await fetch('/api/candidates/apply', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${iVote.getToken()}` },
-      body: fd
-    });
-    iVote.hideSpinner();
-    btn.disabled = false; btn.textContent = 'Submit Application';
-    if (!res.ok) { const err = await res.json(); showApplyError(err.detail || 'Application failed'); return; }
+    const res=await fetch('/api/candidates/apply',{method:'POST',headers:{'Authorization':'Bearer '+iVote.store.getToken()},body:fd});
+    iVote.hideSpinner(); btn.disabled=false; btn.textContent='Submit Application';
+    if (!res.ok){const e=await res.json();showErr(e.detail||'Application failed');return;}
     iVote.closeModal('apply-modal');
-    iVote.showAlert('Application submitted! The Election Head will review it soon.', 'success');
-    loadCandidacyPage();
-  } catch(e) {
-    iVote.hideSpinner();
-    btn.disabled = false; btn.textContent = 'Submit Application';
-    showApplyError(e.message);
-  }
+    iVote.showAlert('Application submitted! The Election Head will review it soon.','success');
+    loadPage();
+  } catch(e) { iVote.hideSpinner(); btn.disabled=false; btn.textContent='Submit Application'; showErr(e.message); }
 }
-
-loadCandidacyPage();
+loadPage();
 </script>
 {% endblock %}

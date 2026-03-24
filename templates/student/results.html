@@ -1,144 +1,120 @@
 {% extends "base_app.html" %}
-{% block title %}Results – iVote{% endblock %}
-{% block page_id %}student-results{% endblock %}
+{% block title %}Results — iVote{% endblock %}
 {% block sidebar_role %}Student Portal{% endblock %}
 {% block page_title %}Election Results{% endblock %}
-
 {% block sidebar_nav %}
-<div class="nav-section-label">Participation</div>
-<a href="/student/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-label">Participation</div>
+<a href="/student/dashboard"  class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
 <a href="/student/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span></a>
-<a href="/student/vote" class="nav-item"><span class="nav-icon">🗳️</span><span>Vote</span></a>
-<a href="/student/results" class="nav-item active"><span class="nav-icon">📊</span><span>Results</span></a>
-<div class="nav-section-label">My Account</div>
-<a href="/student/candidacy" class="nav-item"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
+<a href="/student/vote"       class="nav-item"><span class="nav-icon">🗳️</span><span>Vote</span></a>
+<a href="/student/results"    class="nav-item active"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-label">My Account</div>
+<a href="/student/candidacy"  class="nav-item"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
 {% endblock %}
-
 {% block content %}
-<div class="card" style="margin-bottom:24px">
+<div class="card" style="margin-bottom:22px">
   <div class="card-body" style="padding:14px 20px">
     <div style="display:flex;align-items:center;gap:10px">
-      <label style="font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap">Election:</label>
-      <select class="form-control" id="election-select" onchange="loadResults()" style="max-width:340px">
+      <label style="font-size:13px;font-weight:600;white-space:nowrap">Election:</label>
+      <select class="form-control" id="el-sel" onchange="loadResults()" style="max-width:360px">
         <option value="">Loading…</option>
       </select>
     </div>
   </div>
 </div>
-
-<div id="results-container">
-  <div class="empty-state"><div class="empty-icon">📊</div>
-    <div class="empty-title">Select an election to view results</div>
-    <div class="empty-text">Results are only available after the Election Head publishes them.</div>
-  </div>
+<div id="results-area">
+  <div class="empty"><div class="empty-icon">📊</div><div class="empty-title">Select an election to view results</div><div class="empty-text">Results are only shown after the Election Head publishes them.</div></div>
 </div>
-
 <script>
 async function init() {
   try {
-    const elections = await iVote.api.elections.getAll();
-    const sel = document.getElementById('election-select');
-    const published = elections.filter(e => e.status === 'results_published');
-    if (!published.length) {
-      sel.innerHTML = '<option value="">No published results yet</option>';
-      return;
-    }
-    sel.innerHTML = '<option value="">— Select an election —</option>' +
-      published.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
-    sel.value = published[0].id;
+    const elections = await iVote.$.elections.all();
+    const sel = document.getElementById('el-sel');
+    const published = elections.filter(e=>e.status==='results_published');
+    if (!published.length) { sel.innerHTML='<option value="">No published results yet</option>'; return; }
+    sel.innerHTML='<option value="">— Select an election —</option>'+published.map(e=>`<option value="${e.id}">${iVote.esc(e.name)}</option>`).join('');
+    sel.value=published[0].id;
     loadResults();
-  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+  } catch(e) { iVote.showAlert(e.message,'danger'); }
 }
 
 async function loadResults() {
-  const id  = document.getElementById('election-select').value;
-  const cont = document.getElementById('results-container');
-  if (!id) {
-    cont.innerHTML = '<div class="empty-state"><div class="empty-icon">📊</div><div class="empty-title">Select an election above</div></div>';
-    return;
-  }
+  const id=document.getElementById('el-sel').value;
+  const area=document.getElementById('results-area');
+  if (!id) { area.innerHTML='<div class="empty"><div class="empty-icon">📊</div><div class="empty-title">Select an election above</div></div>'; return; }
   try {
     iVote.showSpinner();
-    const r = await iVote.api.voting.results(id);
+    const r=await iVote.$.elections.results(id);
     iVote.hideSpinner();
     renderResults(r);
   } catch(e) {
     iVote.hideSpinner();
-    cont.innerHTML = `<div class="empty-state"><div class="empty-icon">🔒</div><div class="empty-title">Results Not Available</div><div class="empty-text">${e.message}</div></div>`;
+    area.innerHTML=`<div class="empty"><div class="empty-icon">🔒</div><div class="empty-title">Results Not Available</div><div class="empty-text">Error loading content</div></div>`;
   }
 }
 
 function renderResults(r) {
-  const pct = r.turnout_percentage;
-  const tColor = pct > 70 ? 'var(--success)' : pct > 40 ? 'var(--warning)' : 'var(--crimson)';
-  const cont = document.getElementById('results-container');
-
-  let html = `<div class="res-header">
-    <div class="res-header-bg"></div>
-    <div class="res-header-content">
+  const e = iVote.esc;
+  const pct=r.turnout_pct, tColor=pct>70?'var(--success)':pct>40?'var(--warning)':'var(--crimson)';
+  let html=`<div class="e-hero"><div class="e-hero-bg"></div>
+    <div class="e-hero-inner">
       <div>
-        <div class="res-header-label">Final Results</div>
-        <div class="res-header-name">${r.election_name}</div>
-        <div class="res-header-pub">Published: ${iVote.formatDate(r.published_at)}</div>
+        <div class="e-hero-label">Final Results ${r.tally_verified?'· <span style="color:#7dffc0">✓ HE Verified</span>':''}</div>
+        <div class="e-hero-name">${e(r.election_name)}</div>
+        <div class="e-hero-sub">Published: ${iVote.fmtDate(r.published_at)}</div>
       </div>
-      <div class="res-header-stats">
-        <div class="res-stat"><div class="res-stat-val">${r.total_eligible_voters}</div><div class="res-stat-lbl">Eligible Voters</div></div>
-        <div class="res-stat"><div class="res-stat-val">${r.total_votes_cast}</div><div class="res-stat-lbl">Votes Cast</div></div>
-        <div class="res-stat"><div class="res-stat-val" style="color:${tColor}">${pct}%</div><div class="res-stat-lbl">Turnout</div></div>
+      <div style="display:flex;gap:28px">
+        <div style="text-align:center"><div class="e-hero-timer">${r.total_eligible}</div><div class="e-hero-timer-lbl">Eligible</div></div>
+        <div style="text-align:center"><div class="e-hero-timer">${r.total_cast}</div><div class="e-hero-timer-lbl">Voted</div></div>
+        <div style="text-align:center"><div class="e-hero-timer" style="color:${tColor}">${pct}%</div><div class="e-hero-timer-lbl">Turnout</div></div>
       </div>
     </div>
-    <div style="margin-top:20px;padding:0 28px 24px;position:relative;z-index:1">
-      <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:8px">Voter Turnout</div>
+    <div style="position:relative;z-index:1;margin-top:16px">
+      <div style="font-size:11px;color:rgba(255,255,255,.4);margin-bottom:5px">Voter Turnout</div>
       <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
     </div>
   </div>`;
-
   // Winners summary
-  const winners = r.positions.flatMap(p => p.candidates.filter(c=>c.is_winner).map(c=>({...c,_pos:p.position_name})));
+  const winners=r.positions.flatMap(p=>p.candidates.filter(c=>c.is_winner).map(c=>({...c,_pos:p.position_name})));
   if (winners.length) {
-    html += `<div class="card" style="margin-bottom:24px;border:2px solid var(--gold)">
-      <div class="card-header" style="background:linear-gradient(135deg,var(--navy),var(--navy-mid))">
+    html+=`<div class="card" style="margin-bottom:22px;border:2px solid var(--gold)">
+      <div class="card-hd" style="background:linear-gradient(135deg,var(--navy),var(--navy-mid))">
         <div class="card-title" style="color:var(--gold)">👑 Elected Representatives</div>
       </div>
       <div class="card-body">
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px">
-          ${winners.map(w=>`
-          <div class="res-winner-card">
-            <div class="res-winner-crown">👑</div>
-            <div class="res-winner-name">${w.candidate_name}</div>
-            <div class="res-winner-pos">${w._pos}</div>
-            <div class="res-winner-votes">${w.vote_count} votes (${w.percentage}%)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px">
+          ${winners.map(w=>`<div class="winner-card">
+            <div style="font-size:30px;margin-bottom:8px">👑</div>
+            <div style="font-family:'Playfair Display',serif;font-size:15px;font-weight:700">${e(w.candidate_name)}</div>
+            <div style="font-size:12px;color:var(--crimson);font-weight:600;margin-top:3px">${e(w._pos)}</div>
+            <div style="font-size:12px;color:var(--g400);margin-top:4px">${w.vote_count} votes (${w.percentage}%)</div>
           </div>`).join('')}
         </div>
       </div>
     </div>`;
   }
-
-  // Per-position results
-  r.positions.forEach((pos, pi) => {
-    html += `<div class="card" style="margin-bottom:20px">
-      <div class="card-header">
-        <div class="card-title">${pos.position_name}</div>
-        <span style="font-size:13px;color:var(--gray-400)">${pos.total_votes} vote${pos.total_votes!==1?'s':''} cast</span>
+  // Per-position
+  r.positions.forEach((pos,pi)=>{
+    html+=`<div class="card" style="margin-bottom:20px">
+      <div class="card-hd">
+        <div class="card-title">${e(pos.position_name)}</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:13px;color:var(--g400)">${pos.total_votes} vote${pos.total_votes!==1?'s':''}</span>
+          ${pos.verified?'<span class="he-badge">🔐 Verified</span>':''}
+        </div>
       </div>
       <div class="card-body">
-        <div style="display:grid;grid-template-columns:1fr 220px;gap:24px;align-items:start">
-          <div>
-            ${pos.candidates.map((c,i)=>`
-            <div style="margin-bottom:20px">
-              <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
-                ${c.is_winner ? '<span style="font-size:20px">👑</span>' : `<span style="color:var(--gray-400);font-size:14px;width:22px;text-align:center">#${i+1}</span>`}
-                ${c.photo_path
-                  ? `<img src="/${c.photo_path}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--gray-200)" onerror="this.style.display='none'">`
-                  : `<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--navy),var(--navy-mid));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:14px;flex-shrink:0">${c.candidate_name[0]}</div>`}
-                <div style="flex:1;font-weight:600;color:var(--navy)">${c.candidate_name}
-                  ${c.party_affiliation?`<span style="font-weight:400;color:var(--gray-400);font-size:13px"> · ${c.party_affiliation}</span>`:''}
-                </div>
-                <div style="font-weight:700;color:${c.is_winner?'var(--gold)':'var(--navy)'};min-width:80px;text-align:right">
-                  ${c.vote_count} <span style="font-size:13px;font-weight:400;color:var(--gray-400)">(${c.percentage}%)</span>
-                </div>
+        <div style="display:grid;grid-template-columns:1fr 220px;gap:22px;align-items:start">
+          <div>${pos.candidates.map((c,i)=>`
+            <div style="margin-bottom:18px">
+              <div style="display:flex;align-items:center;gap:11px;margin-bottom:7px">
+                ${c.is_winner?'<span style="font-size:18px">👑</span>':`<span style="color:var(--g400);font-size:13px;width:20px;text-align:center">#${i+1}</span>`}
+                ${c.photo_path?`<img src="/${e(c.photo_path)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid var(--g200)" onerror="this.style.display='none'">`:
+                `<div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--navy),var(--navy-mid));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:13px;flex-shrink:0">${e(c.candidate_name[0])}</div>`}
+                <div style="flex:1;font-weight:600;color:var(--navy)">${e(c.candidate_name)}${c.party_affiliation?` <span style="font-weight:400;color:var(--g400);font-size:12px">· ${e(c.party_affiliation)}</span>`:''}</div>
+                <div style="font-weight:700;color:${c.is_winner?'var(--gold)':'var(--navy)'};">${c.vote_count} <span style="font-size:12px;font-weight:400;color:var(--g400)">(${c.percentage}%)</span></div>
               </div>
-              <div class="vote-bar"><div class="vote-bar-fill${c.is_winner?' winner':''}" style="width:${c.percentage}%"></div></div>
+              <div class="vote-bar"><div class="vote-fill${c.is_winner?' winner':''}" style="width:${c.percentage}%"></div></div>
             </div>`).join('')}
           </div>
           <div><canvas id="chart-${pi}" height="200"></canvas></div>
@@ -146,44 +122,14 @@ function renderResults(r) {
       </div>
     </div>`;
   });
-
-  cont.innerHTML = html;
-
-  // Render doughnut charts
-  r.positions.forEach((pos, pi) => {
-    const ctx = document.getElementById(`chart-${pi}`);
-    if (!ctx || !pos.candidates.some(c=>c.vote_count>0)) return;
-    new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: pos.candidates.map(c=>c.candidate_name),
-        datasets: [{ data: pos.candidates.map(c=>c.vote_count||0),
-          backgroundColor: ['#c0392b','#0d1b2a','#f0a500','#27ae60','#2980b9','#8e44ad'],
-          borderWidth: 3, borderColor: 'white' }]
-      },
-      options: { plugins: { legend: { position:'bottom', labels:{ font:{size:11}, boxWidth:12 } } }, cutout:'62%' }
-    });
+  document.getElementById('results-area').innerHTML=html;
+  r.positions.forEach((pos,pi)=>{
+    const ctx=document.getElementById(`chart-${pi}`);
+    if (!ctx||!pos.candidates.some(c=>c.vote_count>0)) return;
+    // Chart labels are passed as data (not HTML) so Chart.js handles them safely
+    new Chart(ctx,{type:'doughnut',data:{labels:pos.candidates.map(c=>c.candidate_name),datasets:[{data:pos.candidates.map(c=>c.vote_count||0),backgroundColor:['#c0392b','#0d1b2a','#f0a500','#27ae60','#2980b9','#8e44ad'],borderWidth:3,borderColor:'white'}]},options:{plugins:{legend:{position:'bottom',labels:{font:{size:10},boxWidth:12}}},cutout:'62%'}});
   });
 }
-
 init();
 </script>
-<style>
-.res-header{border-radius:18px;margin-bottom:28px;position:relative;overflow:hidden}
-.res-header-bg{position:absolute;inset:0;background:linear-gradient(135deg,var(--navy) 0%,var(--navy-mid) 100%)}
-.res-header-bg::after{content:'';position:absolute;top:-60px;right:-60px;width:240px;height:240px;border-radius:50%;background:rgba(240,165,0,0.08)}
-.res-header-content{position:relative;z-index:1;padding:28px 28px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
-.res-header-label{font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px}
-.res-header-name{font-family:'Playfair Display',serif;font-size:26px;font-weight:800;color:white}
-.res-header-pub{font-size:12px;color:rgba(255,255,255,0.35);margin-top:6px}
-.res-header-stats{display:flex;gap:32px}
-.res-stat{text-align:center}
-.res-stat-val{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;color:var(--gold)}
-.res-stat-lbl{font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
-.res-winner-card{text-align:center;padding:20px;background:linear-gradient(135deg,rgba(240,165,0,0.05),rgba(240,165,0,0.12));border-radius:12px;border:1px solid rgba(240,165,0,0.2)}
-.res-winner-crown{font-size:32px;margin-bottom:8px}
-.res-winner-name{font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:var(--navy)}
-.res-winner-pos{font-size:12px;color:var(--crimson);font-weight:600;margin-top:3px}
-.res-winner-votes{font-size:12px;color:var(--gray-400);margin-top:4px}
-</style>
 {% endblock %}

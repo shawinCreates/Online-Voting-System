@@ -1,53 +1,42 @@
 {% extends "base_app.html" %}
-{% block title %}Students – iVote Admin{% endblock %}
-{% block page_id %}admin-students{% endblock %}
+{% block title %}Students — iVote Admin{% endblock %}
 {% block sidebar_role %}Election Head{% endblock %}
 {% block page_title %}Student Management{% endblock %}
-
 {% block sidebar_nav %}
-<div class="nav-section-label">Overview</div>
-<a href="/admin/dashboard" class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
-<div class="nav-section-label">Management</div>
-<a href="/admin/students" class="nav-item active"><span class="nav-icon">👥</span><span>Students</span></a>
-<a href="/admin/elections" class="nav-item"><span class="nav-icon">🗳️</span><span>Elections</span></a>
+<div class="nav-label">Overview</div>
+<a href="/admin/dashboard"  class="nav-item"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-label">Management</div>
+<a href="/admin/students"   class="nav-item active"><span class="nav-icon">👥</span><span>Students</span></a>
+<a href="/admin/elections"  class="nav-item"><span class="nav-icon">🗳️</span><span>Elections</span></a>
 <a href="/admin/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span></a>
-<a href="/admin/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
-<div class="nav-section-label">System</div>
-<a href="/admin/audit" class="nav-item"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
+<a href="/admin/results"    class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-label">System</div>
+<a href="/admin/audit"      class="nav-item"><span class="nav-icon">🔎</span><span>Audit Logs</span></a>
 {% endblock %}
-
 {% block content %}
 <div class="tabs">
-  <button class="tab-btn active" data-tab="tab-pending">
-    ⏳ Pending Verification <span id="pending-count" style="background:var(--crimson);color:white;padding:2px 8px;border-radius:12px;font-size:11px;margin-left:6px">0</span>
-  </button>
+  <button class="tab-btn active" data-tab="tab-pending">⏳ Pending <span id="pc" style="background:var(--crimson);color:white;padding:1px 7px;border-radius:10px;font-size:11px;margin-left:6px">0</span></button>
   <button class="tab-btn" data-tab="tab-verified">✅ Verified Students</button>
 </div>
-
-<!-- Pending Tab -->
-<div id="tab-pending" class="tab-content active">
+<div class="tab-pane active" id="tab-pending">
   <div class="card">
-    <div class="card-header">
+    <div class="card-hd">
       <div class="card-title">Pending Verifications</div>
-      <input type="text" class="form-control" id="search-pending" placeholder="🔍 Search…" style="max-width:240px" oninput="filterStudents('pending')">
+      <input class="form-control" style="max-width:220px" placeholder="🔍 Search…" oninput="filterPending(this.value)">
     </div>
-    <div class="table-container">
-      <table>
-        <thead><tr><th>Student</th><th>TU Reg. No.</th><th>Faculty</th><th>Year</th><th>Registered</th><th>ID Card</th><th>Actions</th></tr></thead>
-        <tbody id="pending-tbody"><tr><td colspan="7" style="text-align:center;padding:40px;color:var(--gray-400)">Loading…</td></tr></tbody>
-      </table>
-    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Student</th><th>TU Reg. No.</th><th>Faculty</th><th>Year</th><th>Registered</th><th>ID Card</th><th>Actions</th></tr></thead>
+      <tbody id="tb-pending"><tr><td colspan="7" style="text-align:center;padding:40px;color:var(--g400)">Loading…</td></tr></tbody>
+    </table></div>
   </div>
 </div>
-
-<!-- Verified Tab -->
-<div id="tab-verified" class="tab-content">
+<div class="tab-pane" id="tab-verified">
   <div class="card">
-    <div class="card-header">
+    <div class="card-hd">
       <div class="card-title">Verified Students</div>
       <div style="display:flex;gap:10px">
-        <input type="text" class="form-control" id="search-verified" placeholder="🔍 Search…" style="max-width:200px" oninput="filterStudents('verified')">
-        <select class="form-control" id="filter-faculty" style="max-width:200px" onchange="filterStudents('verified')">
+        <input class="form-control" style="max-width:200px" placeholder="🔍 Search…" oninput="filterVerified(this.value)">
+        <select class="form-control" style="max-width:200px" id="fac-filter" onchange="filterVerified()">
           <option value="">All Faculties</option>
           <option>Science &amp; Technology</option>
           <option>Management</option>
@@ -57,28 +46,23 @@
         </select>
       </div>
     </div>
-    <div class="table-container">
-      <table>
-        <thead><tr><th>Student</th><th>TU Reg. No.</th><th>Faculty</th><th>Year</th><th>Role</th><th>Registered</th></tr></thead>
-        <tbody id="verified-tbody"><tr><td colspan="6" style="text-align:center;padding:40px;color:var(--gray-400)">Loading…</td></tr></tbody>
-      </table>
-    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Student</th><th>TU Reg. No.</th><th>Faculty</th><th>Year</th><th>Role</th><th>Registered</th></tr></thead>
+      <tbody id="tb-verified"><tr><td colspan="6" style="text-align:center;padding:40px;color:var(--g400)">Loading…</td></tr></tbody>
+    </table></div>
   </div>
 </div>
 
 <!-- Reject Modal -->
 <div class="modal-overlay" id="reject-modal">
   <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">Reject Registration</div>
-      <button class="modal-close" onclick="iVote.closeModal('reject-modal')">✕</button>
-    </div>
+    <div class="modal-hd"><div class="modal-title">Reject Registration</div><button class="modal-close">✕</button></div>
     <div class="modal-body">
-      <p style="color:var(--gray-600);margin-bottom:14px">Provide a reason for rejection (optional). The student will be notified.</p>
-      <textarea class="form-control" id="reject-reason" rows="3" placeholder="e.g. Invalid TU registration number, document mismatch…"></textarea>
-      <input type="hidden" id="reject-user-id">
+      <p style="color:var(--g600);margin-bottom:14px">Provide a reason (optional). The student will be notified and may re-register with corrected information.</p>
+      <textarea class="form-control" id="reject-reason" rows="3" placeholder="e.g. Invalid TU registration number…"></textarea>
+      <input type="hidden" id="reject-uid">
     </div>
-    <div class="modal-footer">
+    <div class="modal-ft">
       <button class="btn btn-outline" onclick="iVote.closeModal('reject-modal')">Cancel</button>
       <button class="btn btn-danger" onclick="confirmReject()">Reject Student</button>
     </div>
@@ -87,153 +71,96 @@
 
 <!-- ID Card Modal -->
 <div class="modal-overlay" id="idcard-modal">
-  <div class="modal" style="max-width:560px">
-    <div class="modal-header">
-      <div class="modal-title" id="idcard-modal-title">College ID Card</div>
-      <button class="modal-close" onclick="iVote.closeModal('idcard-modal')">✕</button>
-    </div>
+  <div class="modal" style="max-width:580px">
+    <div class="modal-hd"><div class="modal-title" id="idcard-title">College ID Card</div><button class="modal-close">✕</button></div>
     <div class="modal-body" style="text-align:center">
-      <img id="idcard-img" src="" style="max-width:100%;border-radius:10px;display:none" alt="ID Card">
+      <img id="idcard-img" src="" style="max-width:100%;border-radius:10px;display:none">
       <div id="idcard-pdf" style="display:none;padding:20px">
-        <div style="font-size:48px;margin-bottom:12px">📄</div>
-        <div style="color:var(--gray-600)">PDF document uploaded</div>
-        <a id="idcard-pdf-link" href="#" target="_blank" class="btn btn-outline" style="margin-top:16px">Open PDF</a>
+        <div style="font-size:48px;margin-bottom:10px">📄</div>
+        <div style="color:var(--g600)">PDF document</div>
+        <a id="idcard-pdf-link" href="#" target="_blank" class="btn btn-outline" style="margin-top:14px">Open PDF ↗</a>
       </div>
-      <div id="idcard-none" style="display:none;padding:20px;color:var(--gray-400)">No ID card uploaded.</div>
+      <div id="idcard-none" style="display:none;padding:20px;color:var(--g400)">No ID card uploaded.</div>
     </div>
   </div>
 </div>
 
 <script>
-let pendingStudents = [], verifiedStudents = [];
-
+let pendingAll = [], verifiedAll = [];
 async function loadStudents() {
   try {
-    const [pending, all] = await Promise.all([
-      iVote.api.admin.students.pending(),
-      iVote.api.admin.students.all()
-    ]);
-    pendingStudents  = pending;
-    verifiedStudents = all.filter(s => s.is_verified);
-    document.getElementById('pending-count').textContent = pending.length;
-    renderPending(pending);
-    renderVerified(verifiedStudents);
-  } catch(e) { iVote.showAlert('Error loading students: ' + e.message, 'danger'); }
+    const [p, all] = await Promise.all([iVote.$.admin.students.pending(), iVote.$.admin.students.all()]);
+    pendingAll  = p;
+    verifiedAll = all.filter(s=>s.is_verified);
+    document.getElementById('pc').textContent = p.length;
+    renderPending(p); renderVerified(verifiedAll);
+  } catch(e) { iVote.showAlert(e.message,'danger'); }
 }
-
-function renderPending(students) {
-  const tbody = document.getElementById('pending-tbody');
-  if (!students.length) {
-    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">✅</div><div class="empty-title">No pending verifications</div></div></td></tr>';
-    return;
-  }
-  tbody.innerHTML = students.map(s=>`<tr>
-    <td>
-      <div style="font-weight:600">${s.full_name}</div>
-      <div style="font-size:12px;color:var(--gray-400)">${s.email}</div>
-    </td>
-    <td style="font-family:monospace;font-size:13px">${s.tu_registration_number}</td>
-    <td>${s.faculty}</td>
-    <td>Year ${s.year}</td>
-    <td style="font-size:13px;white-space:nowrap">${iVote.formatDateShort(s.created_at)}</td>
-    <td>${s.id_card_path
-      ? `<button class="btn btn-sm btn-outline" onclick="viewIdCard('${s.id_card_path}','${s.full_name}')">👁 View</button>`
-      : '<span style="color:var(--gray-400);font-size:13px">None</span>'}</td>
-    <td>
-      <div style="display:flex;gap:6px">
-        <button class="btn btn-sm btn-success" onclick="verifyStudent(${s.id},this)">✓ Verify</button>
-        <button class="btn btn-sm btn-danger" onclick="openReject(${s.id})">✕ Reject</button>
-      </div>
-    </td>
+function renderPending(data) {
+  const e = iVote.esc;
+  const tb = document.getElementById('tb-pending');
+  if (!data.length) { tb.innerHTML = '<tr><td colspan="7"><div class="empty"><div class="empty-icon">✅</div><div class="empty-title">No pending verifications</div></div></td></tr>'; return; }
+  tb.innerHTML = data.map(s=>`<tr>
+    <td><div style="font-weight:600">${e(s.full_name)}</div><div style="font-size:12px;color:var(--g400)">${e(s.email)}</div></td>
+    <td style="font-family:monospace;font-size:13px">${e(s.tu_registration_number)}</td>
+    <td>${e(s.faculty)}</td><td>Year ${e(s.year)}</td>
+    <td style="font-size:13px">${iVote.fmtDateShort(s.created_at)}</td>
+    <td>${s.id_card_path?`<button class="btn btn-sm btn-outline" onclick="viewCard(${s.id},${JSON.stringify(e(s.full_name))})">👁 View</button>`:'<span style="color:var(--g400);font-size:12px">None</span>'}</td>
+    <td><div style="display:flex;gap:6px">
+      <button class="btn btn-sm btn-success" onclick="verifyS(${s.id},this)">✓ Verify</button>
+      <button class="btn btn-sm btn-danger"  onclick="openReject(${s.id})">✕ Reject</button>
+    </div></td>
   </tr>`).join('');
 }
-
-function renderVerified(students) {
-  const tbody = document.getElementById('verified-tbody');
-  if (!students.length) {
-    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">👥</div><div class="empty-title">No verified students</div></div></td></tr>';
-    return;
-  }
-  tbody.innerHTML = students.map(s=>`<tr>
-    <td>
-      <div style="font-weight:600">${s.full_name}</div>
-      <div style="font-size:12px;color:var(--gray-400)">${s.email}</div>
-    </td>
-    <td style="font-family:monospace;font-size:13px">${s.tu_registration_number}</td>
-    <td>${s.faculty}</td>
-    <td>Year ${s.year}</td>
-    <td><span class="badge badge-${s.role === 'candidate' ? 'approved' : 'verified'}">${s.role === 'candidate' ? '🏅 Candidate' : '🎓 Student'}</span></td>
-    <td style="font-size:13px;white-space:nowrap">${iVote.formatDateShort(s.created_at)}</td>
+function renderVerified(data) {
+  const e = iVote.esc;
+  const tb = document.getElementById('tb-verified');
+  if (!data.length) { tb.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-icon">👥</div><div class="empty-title">No verified students yet</div></div></td></tr>'; return; }
+  tb.innerHTML = data.map(s=>`<tr>
+    <td><div style="font-weight:600">${e(s.full_name)}</div><div style="font-size:12px;color:var(--g400)">${e(s.email)}</div></td>
+    <td style="font-family:monospace;font-size:13px">${e(s.tu_registration_number)}</td>
+    <td>${e(s.faculty)}</td><td>Year ${e(s.year)}</td>
+    <td><span class="badge badge-${e(s.role)}">${s.role==='candidate'?'🏅 Candidate':'🎓 Student'}</span></td>
+    <td style="font-size:13px">${iVote.fmtDateShort(s.created_at)}</td>
   </tr>`).join('');
 }
-
-function filterStudents(type) {
-  if (type === 'pending') {
-    const q = document.getElementById('search-pending').value.toLowerCase();
-    renderPending(pendingStudents.filter(s =>
-      s.full_name.toLowerCase().includes(q) ||
-      s.tu_registration_number.toLowerCase().includes(q) ||
-      s.email.toLowerCase().includes(q)
-    ));
-  } else {
-    const q   = document.getElementById('search-verified').value.toLowerCase();
-    const fac = document.getElementById('filter-faculty').value;
-    renderVerified(verifiedStudents.filter(s =>
-      (!fac || s.faculty === fac) &&
-      (s.full_name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q))
-    ));
-  }
+function filterPending(q) { renderPending(pendingAll.filter(s=>!q||s.full_name.toLowerCase().includes(q.toLowerCase())||s.tu_registration_number.includes(q)||s.email.toLowerCase().includes(q.toLowerCase()))); }
+function filterVerified(q) {
+  const sq = typeof q==='string'?q:document.querySelector('#tab-verified input').value;
+  const fac = document.getElementById('fac-filter').value;
+  renderVerified(verifiedAll.filter(s=>(!fac||s.faculty===fac)&&(!sq||s.full_name.toLowerCase().includes(sq.toLowerCase())||s.email.toLowerCase().includes(sq.toLowerCase()))));
 }
-
-async function verifyStudent(id, btn) {
-  if (!confirm('Verify this student account?')) return;
-  btn.disabled = true; btn.textContent = '…';
-  try {
-    await iVote.api.admin.students.verify(id);
-    iVote.showAlert('Student verified and notified!', 'success');
-    loadStudents();
-  } catch(e) {
-    btn.disabled = false; btn.textContent = '✓ Verify';
-    iVote.showAlert(e.message, 'danger');
-  }
+async function verifyS(id,btn) {
+  if (!confirm('Verify this student?')) return;
+  btn.disabled=true; btn.textContent='…';
+  try { await iVote.$.admin.students.verify(id); iVote.showAlert('Student verified!','success'); loadStudents(); }
+  catch(e) { btn.disabled=false; btn.textContent='✓ Verify'; iVote.showAlert(e.message,'danger'); }
 }
-
-function openReject(id) {
-  document.getElementById('reject-user-id').value = id;
-  document.getElementById('reject-reason').value  = '';
-  iVote.openModal('reject-modal');
-}
-
+function openReject(id) { document.getElementById('reject-uid').value=id; document.getElementById('reject-reason').value=''; iVote.openModal('reject-modal'); }
 async function confirmReject() {
-  const id     = document.getElementById('reject-user-id').value;
-  const reason = document.getElementById('reject-reason').value;
-  try {
-    await iVote.api.admin.students.reject(id, reason);
-    iVote.closeModal('reject-modal');
-    iVote.showAlert('Student rejected.', 'success');
-    loadStudents();
-  } catch(e) { iVote.showAlert(e.message, 'danger'); }
+  const id=document.getElementById('reject-uid').value; const reason=document.getElementById('reject-reason').value;
+  try { await iVote.$.admin.students.reject(id,reason); iVote.closeModal('reject-modal'); iVote.showAlert('Student rejected.','success'); loadStudents(); }
+  catch(e) { iVote.showAlert(e.message,'danger'); }
 }
-
-function viewIdCard(path, name) {
-  document.getElementById('idcard-modal-title').textContent = `ID Card – ${name}`;
-  const img = document.getElementById('idcard-img');
-  const pdf = document.getElementById('idcard-pdf');
-  const none = document.getElementById('idcard-none');
-  img.style.display = 'none'; pdf.style.display = 'none'; none.style.display = 'none';
-  if (!path) { none.style.display = 'block'; }
-  else if (path.toLowerCase().endsWith('.pdf')) {
-    document.getElementById('idcard-pdf-link').href = '/' + path;
-    pdf.style.display = 'block';
-  } else {
-    img.src = '/' + path;
-    img.style.display = 'block';
-    img.onerror = () => { img.style.display='none'; none.style.display='block'; };
-  }
+function viewCard(studentId, escapedName) {
+  // Fix #8: look up the student record from in-memory data — never use raw path from inline HTML
+  const s = pendingAll.find(x=>x.id===studentId);
+  const path = s ? s.id_card_path : null;
+  document.getElementById('idcard-title').textContent = 'ID Card — ' + escapedName;
+  const img=document.getElementById('idcard-img'), pdf=document.getElementById('idcard-pdf'), none=document.getElementById('idcard-none');
+  img.style.display=pdf.style.display=none.style.display='none';
+  if (!path) { none.style.display='block'; }
+  else if (path.toLowerCase().endsWith('.pdf')) { document.getElementById('idcard-pdf-link').href='/'+path; pdf.style.display='block'; }
+  else { img.src='/'+path; img.style.display='block'; img.onerror=()=>{img.style.display='none';none.style.display='block';}; }
   iVote.openModal('idcard-modal');
 }
-
-iVote.initTabs();
+// Tab init
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById(b.dataset.tab)?.classList.add('active');
+}));
 loadStudents();
 </script>
 {% endblock %}

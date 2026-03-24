@@ -1,62 +1,50 @@
 {% extends "base.html" %}
-{% block title %}Login – iVote{% endblock %}
+{% block title %}Login — iVote{% endblock %}
 {% block content %}
-<div class="auth-page">
+<div class="auth-wrap">
   <div class="auth-left">
     <div class="auth-brand">iVote</div>
-    <p class="auth-tagline">Transparent. Secure. Democratic. The official campus election platform.</p>
+    <p class="auth-tagline">Transparent. Secure. Democratic. Powered by Homomorphic Encryption.</p>
     <div class="auth-features">
-      <div class="auth-feature-item"><div class="auth-feature-icon">🔒</div>End-to-end secure voting</div>
-      <div class="auth-feature-item"><div class="auth-feature-icon">✅</div>Verified student participation</div>
-      <div class="auth-feature-item"><div class="auth-feature-icon">📊</div>Real-time transparent results</div>
-      <div class="auth-feature-item"><div class="auth-feature-icon">🔎</div>Complete audit trail</div>
+      <div class="auth-feat"><div class="auth-feat-icon">🔐</div>Ballots encrypted in your browser</div>
+      <div class="auth-feat"><div class="auth-feat-icon">✅</div>Verified student participation</div>
+      <div class="auth-feat"><div class="auth-feat-icon">📊</div>Mathematically verifiable results</div>
+      <div class="auth-feat"><div class="auth-feat-icon">🔎</div>Complete audit trail</div>
     </div>
   </div>
   <div class="auth-right">
     <div class="auth-card">
-      <h1 class="auth-title">Welcome Back</h1>
-      <p class="auth-subtitle">Login to your iVote account</p>
-      <div id="alert-container"></div>
+      <h1>Welcome Back</h1>
+      <p class="sub">Sign in to your iVote account</p>
+      <div id="alert-box"></div>
       <div class="form-group">
-        <label class="form-label">Email Address <span>*</span></label>
-        <input type="email" class="form-control" id="email" placeholder="your.email@campus.edu" required>
+        <label class="form-label">Email Address <span class="req">*</span></label>
+        <input type="email" class="form-control" id="email" placeholder="your@email.com" autocomplete="email">
       </div>
       <div class="form-group">
-        <label class="form-label">Password <span>*</span></label>
-        <input type="password" class="form-control" id="password" placeholder="••••••••" required>
+        <label class="form-label">Password <span class="req">*</span></label>
+        <input type="password" class="form-control" id="password" placeholder="••••••••" autocomplete="current-password">
       </div>
-      <button class="btn btn-primary btn-full btn-lg" id="loginBtn" onclick="doLogin()">Login to iVote</button>
-      <div class="auth-footer">
-        New student? <a href="/register">Register here</a>
-      </div>
+      <button class="btn btn-primary btn-block btn-lg" id="login-btn" onclick="doLogin()">Login to iVote</button>
+      <div class="auth-footer">New student? <a href="/register">Register here</a></div>
     </div>
   </div>
 </div>
-
 <script>
 async function doLogin() {
   const email = document.getElementById('email').value.trim();
-  const password = document.getElementById('password').value;
-  const btn = document.getElementById('loginBtn');
-  if (!email || !password) { iVote.showAlert('Please enter email and password', 'danger', document.getElementById('alert-container')); return; }
-  btn.disabled = true;
-  btn.textContent = 'Logging in...';
+  const pass  = document.getElementById('password').value;
+  if (!email || !pass) { iVote.showAlert('Please enter your email and password.', 'warning', document.getElementById('alert-box')); return; }
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
   try {
-    const data = await iVote.login(email, password);
-    if (data.role === 'election_head') window.location.href = '/admin/dashboard';
-    else window.location.href = '/student/dashboard';
-  } catch (e) {
-    iVote.showAlert(e.message, 'danger', document.getElementById('alert-container'));
-    btn.disabled = false;
-    btn.textContent = 'Login to iVote';
+    const data = await iVote.login(email, pass);
+    window.location.href = data.user.role === 'election_head' ? '/admin/dashboard' : '/student/dashboard';
+  } catch(e) {
+    iVote.showAlert(e.message, 'danger', document.getElementById('alert-box'));
+    btn.disabled = false; btn.textContent = 'Login to iVote';
   }
 }
-
 document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-// Redirect if already logged in
-if (iVote.getToken()) {
-  const u = iVote.getUser();
-  if (u) window.location.href = u.role === 'election_head' ? '/admin/dashboard' : '/student/dashboard';
-}
 </script>
 {% endblock %}

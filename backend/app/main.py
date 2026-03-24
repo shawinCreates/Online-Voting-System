@@ -1,27 +1,41 @@
-import asyncio
-from fastapi import FastAPI, Request
+from pathlib import Path
+import os
+
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
-from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
 
-from .election_scheduler import update_election_statuses
-from .database import engine, Base
+from .auth import get_current_user
+from .database import Base, engine
 from .routers import auth, admin, voting
+from . import scheduler as sched
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="iVote - Online Voting System", version="2.0.0")
+app = FastAPI(title="iVote", version="3.0.0")
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+# Fix #7: Restrict CORS to specific trusted origin(s) instead of wildcard.
+# Set CORS_ORIGINS in .env as a comma-separated list, e.g.:
+#   CORS_ORIGINS=https://ivote.example.edu,http://localhost:5173
+_raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:8000")
+ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
-uploads_dir = BASE_DIR / "uploads"
-uploads_dir.mkdir(exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+# Fix #21: /uploads is NO LONGER served as a public static mount.
+# ID cards and candidate photos are served through an authenticated endpoint below.
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
@@ -29,67 +43,59 @@ app.include_router(auth.router)
 app.include_router(admin.router)
 app.include_router(voting.router)
 
+
 @app.on_event("startup")
-async def startup_event():
-    update_election_statuses()
-    asyncio.create_task(periodic_status_update())
+async def startup():
+    sched.start()
 
-async def periodic_status_update():
-    while True:
-        await asyncio.sleep(300)
-        update_election_statuses()
 
-# Public routes
-@app.get("/", response_class=HTMLResponse)
-async def home(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request})
+# Fix #21: Authenticated file-serving endpoint for uploads
+@app.get("/uploads/{file_path:path}")
+async def serve_upload(
+    file_path: str,
+    request: Request,
+    user=Depends(get_current_user),
+):
+    """
+    Serve uploaded files (ID cards, candidate photos) only to authenticated users.
+    Prevents unauthenticated access to student government-issued ID documents.
+    """
+    import mimetypes
+    from fastapi.responses import FileResponse
 
-@app.get("/register", response_class=HTMLResponse)
-async def register_page(request: Request):
-    return templates.TemplateResponse("register.html", {"request": request})
+    # Basic path traversal guard
+    safe_path = (BASE_DIR / "uploads" / file_path).resolve()
+    uploads_root = (BASE_DIR / "uploads").resolve()
+    if not str(safe_path).startswith(str(uploads_root)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Access denied")
+    if not safe_path.exists() or not safe_path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="File not found")
 
-# Student routes
-@app.get("/student/dashboard", response_class=HTMLResponse)
-async def student_dashboard(request: Request):
-    return templates.TemplateResponse("student/dashboard.html", {"request": request})
+    mime_type, _ = mimetypes.guess_type(str(safe_path))
+    return FileResponse(str(safe_path), media_type=mime_type or "application/octet-stream")
 
-@app.get("/student/candidates", response_class=HTMLResponse)
-async def student_candidates(request: Request):
-    return templates.TemplateResponse("student/candidates.html", {"request": request})
 
-@app.get("/student/vote", response_class=HTMLResponse)
-async def student_vote(request: Request):
-    return templates.TemplateResponse("student/vote.html", {"request": request})
+# ── Page routes ────────────────────────────────────────────────────────────────
 
-@app.get("/student/results", response_class=HTMLResponse)
-async def student_results(request: Request):
-    return templates.TemplateResponse("student/results.html", {"request": request})
+def page(tpl: str):
+    async def _handler(request: Request):
+        return templates.TemplateResponse(tpl, {"request": request})
+    return _handler
 
-@app.get("/student/candidacy", response_class=HTMLResponse)
-async def student_candidacy(request: Request):
-    return templates.TemplateResponse("student/candidacy.html", {"request": request})
+app.add_route("/",                    page("login.html"),                   methods=["GET"])
+app.add_route("/register",            page("register.html"),                methods=["GET"])
 
-# Admin routes
-@app.get("/admin/dashboard", response_class=HTMLResponse)
-async def admin_dashboard(request: Request):
-    return templates.TemplateResponse("admin/dashboard.html", {"request": request})
+# Student
+app.add_route("/student/dashboard",   page("student/dashboard.html"),       methods=["GET"])
+app.add_route("/student/candidates",  page("student/candidates.html"),      methods=["GET"])
+app.add_route("/student/vote",        page("student/vote.html"),            methods=["GET"])
+app.add_route("/student/results",     page("student/results.html"),         methods=["GET"])
+app.add_route("/student/candidacy",   page("student/candidacy.html"),       methods=["GET"])
 
-@app.get("/admin/students", response_class=HTMLResponse)
-async def admin_students(request: Request):
-    return templates.TemplateResponse("admin/students.html", {"request": request})
-
-@app.get("/admin/elections", response_class=HTMLResponse)
-async def admin_elections(request: Request):
-    return templates.TemplateResponse("admin/elections.html", {"request": request})
-
-@app.get("/admin/candidates", response_class=HTMLResponse)
-async def admin_candidates(request: Request):
-    return templates.TemplateResponse("admin/candidates.html", {"request": request})
-
-@app.get("/admin/results", response_class=HTMLResponse)
-async def admin_results(request: Request):
-    return templates.TemplateResponse("admin/results.html", {"request": request})
-
-@app.get("/admin/audit", response_class=HTMLResponse)
-async def admin_audit(request: Request):
-    return templates.TemplateResponse("admin/audit.html", {"request": request})
+# Admin
+app.add_route("/admin/dashboard",     page("admin/dashboard.html"),         methods=["GET"])
+app.add_route("/admin/students",      page("admin/students.html"),          methods=["GET"])
+app.add_route("/admin/elections",     page("admin/elections.html"),         methods=["GET"])
+app.add_route("/admin/candidates",    page("admin/candidates.html"),        methods=["GET"])
+app.add_route("/admin/results",       page("admin/results.html"),           methods=["GET"])
+app.add_route("/admin/audit",         page("admin/audit.html"),             methods=["GET"])

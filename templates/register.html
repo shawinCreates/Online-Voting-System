@@ -1,50 +1,50 @@
 {% extends "base.html" %}
-{% block title %}Register – iVote{% endblock %}
+{% block title %}Register — iVote{% endblock %}
 {% block content %}
-<div class="auth-page">
+<div class="auth-wrap">
   <div class="auth-left">
     <div class="auth-brand">iVote</div>
     <p class="auth-tagline">Register to participate in your campus democratic process.</p>
     <div class="auth-features">
-      <div class="auth-feature-item"><div class="auth-feature-icon">📝</div>Submit your TU registration</div>
-      <div class="auth-feature-item"><div class="auth-feature-icon">🪪</div>Upload your college ID</div>
-      <div class="auth-feature-item"><div class="auth-feature-icon">⏳</div>Wait for admin verification</div>
-      <div class="auth-feature-item"><div class="auth-feature-icon">🗳️</div>Vote or run for a position!</div>
+      <div class="auth-feat"><div class="auth-feat-icon">📝</div>Submit your TU registration number</div>
+      <div class="auth-feat"><div class="auth-feat-icon">🪪</div>Upload your college ID card</div>
+      <div class="auth-feat"><div class="auth-feat-icon">⏳</div>Wait for Election Head verification</div>
+      <div class="auth-feat"><div class="auth-feat-icon">🗳️</div>Vote or run for a position!</div>
     </div>
   </div>
-  <div class="auth-right" style="padding: 40px 60px; align-items: flex-start; overflow-y: auto;">
-    <div class="auth-card" style="max-width: 480px;">
-      <h1 class="auth-title">Student Registration</h1>
-      <p class="auth-subtitle">Create your account to participate</p>
-      <div id="alert-container"></div>
+  <div class="auth-right" style="align-items:flex-start">
+    <div class="auth-card" style="max-width:480px">
+      <h1>Student Registration</h1>
+      <p class="sub">Create your account to participate</p>
+      <div id="alert-box"></div>
       <div class="form-group">
-        <label class="form-label">Full Name <span>*</span></label>
+        <label class="form-label">Full Name <span class="req">*</span></label>
         <input type="text" class="form-control" id="full_name" placeholder="Ram Prasad Sharma">
       </div>
       <div class="grid-2">
         <div class="form-group">
-          <label class="form-label">Email <span>*</span></label>
+          <label class="form-label">Email <span class="req">*</span></label>
           <input type="email" class="form-control" id="email" placeholder="you@example.com">
         </div>
         <div class="form-group">
-          <label class="form-label">TU Reg. Number <span>*</span></label>
+          <label class="form-label">TU Reg. Number <span class="req">*</span></label>
           <input type="text" class="form-control" id="tu_reg" placeholder="e.g. 2-2-0101-234-2021">
         </div>
       </div>
       <div class="grid-2">
         <div class="form-group">
-          <label class="form-label">Faculty <span>*</span></label>
+          <label class="form-label">Faculty <span class="req">*</span></label>
           <select class="form-control" id="faculty">
             <option value="">Select Faculty</option>
-            <option>Science & Technology</option>
+            <option>Science &amp; Technology</option>
             <option>Management</option>
-            <option>Humanities & Social Sciences</option>
+            <option>Humanities &amp; Social Sciences</option>
             <option>Education</option>
             <option>Law</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Year <span>*</span></label>
+          <label class="form-label">Year <span class="req">*</span></label>
           <select class="form-control" id="year">
             <option value="">Select Year</option>
             <option value="1">1st Year</option>
@@ -57,71 +57,74 @@
       </div>
       <div class="grid-2">
         <div class="form-group">
-          <label class="form-label">Password <span>*</span></label>
+          <label class="form-label">Password <span class="req">*</span></label>
           <input type="password" class="form-control" id="password" placeholder="Min. 8 characters">
-          <span class="form-error" id="pw-error"></span>
+          <span class="form-error" id="pw-err"></span>
         </div>
         <div class="form-group">
-          <label class="form-label">Confirm Password <span>*</span></label>
-          <input type="password" class="form-control" id="confirm_password" placeholder="Re-enter password">
-          <span class="form-error" id="cpw-error"></span>
+          <label class="form-label">Confirm Password <span class="req">*</span></label>
+          <input type="password" class="form-control" id="cpw" placeholder="Re-enter password">
+          <span class="form-error" id="cpw-err"></span>
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">College ID Card <span>*</span></label>
-        <label class="file-upload" for="id_card">
+        <label class="form-label">College ID Card <span class="req">*</span></label>
+        <label class="file-zone" for="id_card">
           <input type="file" id="id_card" accept="image/jpeg,image/png,application/pdf">
-          <div class="file-upload-icon" id="upload-icon">📄</div>
-          <div class="file-upload-text" id="upload-text">Click to upload JPG, PNG, or PDF (max 5MB)</div>
-          <img id="id-preview" class="id-card-preview" style="display:none;margin-top:10px">
+          <div class="file-zone-icon" id="fz-icon">📄</div>
+          <div class="file-zone-text" id="fz-text">Click to upload JPG, PNG or PDF (max 5 MB)</div>
+          <img id="id-preview" style="display:none;max-width:160px;margin:12px auto 0;border-radius:8px;border:2px solid var(--g200)">
         </label>
       </div>
-      <button class="btn btn-primary btn-full btn-lg" onclick="doRegister()">Create Account</button>
+      <button class="btn btn-primary btn-block btn-lg" id="reg-btn" onclick="doRegister()">Create Account</button>
       <div class="auth-footer">Already have an account? <a href="/">Login here</a></div>
     </div>
   </div>
 </div>
-
 <script>
 document.getElementById('id_card').addEventListener('change', function() {
-  const file = this.files[0];
-  if (!file) return;
-  document.getElementById('upload-text').textContent = file.name;
-  document.getElementById('upload-icon').textContent = '✅';
-  if (file.type.startsWith('image/')) {
-    const preview = document.getElementById('id-preview');
-    preview.src = URL.createObjectURL(file);
-    preview.style.display = 'block';
+  const f = this.files[0];
+  if (!f) return;
+  document.getElementById('fz-icon').textContent = '✅';
+  document.getElementById('fz-text').textContent = f.name;
+  if (f.type.startsWith('image/')) {
+    const img = document.getElementById('id-preview');
+    img.src = URL.createObjectURL(f);
+    img.style.display = 'block';
   }
 });
 
 async function doRegister() {
-  const pw = document.getElementById('password').value;
-  const cpw = document.getElementById('confirm_password').value;
-  document.getElementById('pw-error').textContent = '';
-  document.getElementById('cpw-error').textContent = '';
-  if (pw.length < 8) { document.getElementById('pw-error').textContent = 'Min 8 characters'; return; }
-  if (pw !== cpw) { document.getElementById('cpw-error').textContent = 'Passwords do not match'; return; }
+  const pw  = document.getElementById('password').value;
+  const cpw = document.getElementById('cpw').value;
+  document.getElementById('pw-err').textContent = '';
+  document.getElementById('cpw-err').textContent = '';
+  if (pw.length < 8)  { document.getElementById('pw-err').textContent  = 'Minimum 8 characters'; return; }
+  if (pw !== cpw)     { document.getElementById('cpw-err').textContent = 'Passwords do not match'; return; }
   const file = document.getElementById('id_card').files[0];
-  if (!file) { iVote.showAlert('Please upload your ID card', 'danger', document.getElementById('alert-container')); return; }
-  if (file.size > 5 * 1024 * 1024) { iVote.showAlert('File must be smaller than 5MB', 'danger', document.getElementById('alert-container')); return; }
+  if (!file) { iVote.showAlert('Please upload your college ID card', 'warning', document.getElementById('alert-box')); return; }
+  if (file.size > 5*1024*1024) { iVote.showAlert('File must be smaller than 5 MB', 'warning', document.getElementById('alert-box')); return; }
   const fd = new FormData();
-  fd.append('email', document.getElementById('email').value);
-  fd.append('full_name', document.getElementById('full_name').value);
-  fd.append('tu_registration_number', document.getElementById('tu_reg').value);
-  fd.append('faculty', document.getElementById('faculty').value);
-  fd.append('year', document.getElementById('year').value);
-  fd.append('password', pw);
-  fd.append('id_card', file);
+  fd.append('email',                  document.getElementById('email').value.trim());
+  fd.append('full_name',              document.getElementById('full_name').value.trim());
+  fd.append('tu_registration_number', document.getElementById('tu_reg').value.trim());
+  fd.append('faculty',                document.getElementById('faculty').value);
+  fd.append('year',                   document.getElementById('year').value);
+  fd.append('password',               pw);
+  fd.append('id_card',                file);
+  const btn = document.getElementById('reg-btn');
+  btn.disabled = true; btn.textContent = 'Creating account…';
+  iVote.showSpinner();
   try {
-    iVote.showSpinner();
-    await iVote.register(fd);
+    const res = await fetch('/api/auth/register', { method:'POST', body:fd });
     iVote.hideSpinner();
-    iVote.showAlert('Registration successful! Your account is pending admin verification. You will be notified by email once approved.', 'success', document.getElementById('alert-container'));
-    setTimeout(() => window.location.href = '/', 3000);
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail||'Registration failed'); }
+    iVote.showAlert('✅ Registration successful! Your account is pending verification by the Election Head. You will be notified once approved.', 'success', document.getElementById('alert-box'));
+    setTimeout(() => window.location.href = '/', 3500);
   } catch(e) {
     iVote.hideSpinner();
-    iVote.showAlert(e.message, 'danger', document.getElementById('alert-container'));
+    btn.disabled = false; btn.textContent = 'Create Account';
+    iVote.showAlert(e.message, 'danger', document.getElementById('alert-box'));
   }
 }
 </script>

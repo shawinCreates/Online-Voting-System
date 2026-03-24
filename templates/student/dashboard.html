@@ -1,251 +1,116 @@
 {% extends "base_app.html" %}
-{% block title %}Dashboard – iVote{% endblock %}
-{% block page_id %}student-dashboard{% endblock %}
+{% block title %}Dashboard — iVote{% endblock %}
 {% block sidebar_role %}Student Portal{% endblock %}
 {% block page_title %}My Dashboard{% endblock %}
-
 {% block sidebar_nav %}
-<div class="nav-section-label">Participation</div>
-<a href="/student/dashboard" class="nav-item active"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+<div class="nav-label">Participation</div>
+<a href="/student/dashboard"  class="nav-item active"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
 <a href="/student/candidates" class="nav-item"><span class="nav-icon">🏅</span><span>Candidates</span></a>
-<a href="/student/vote" class="nav-item"><span class="nav-icon">🗳️</span><span>Vote</span></a>
-<a href="/student/results" class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
-<div class="nav-section-label">My Account</div>
-<a href="/student/candidacy" class="nav-item"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
+<a href="/student/vote"       class="nav-item"><span class="nav-icon">🗳️</span><span>Vote</span></a>
+<a href="/student/results"    class="nav-item"><span class="nav-icon">📊</span><span>Results</span></a>
+<div class="nav-label">My Account</div>
+<a href="/student/candidacy"  class="nav-item"><span class="nav-icon">📋</span><span>My Candidacy</span></a>
 {% endblock %}
-
 {% block content %}
-<div id="not-verified-banner" style="display:none" class="alert alert-warning">
-  ⚠️ Your account is <strong>pending verification</strong> by the Election Head. You can browse but cannot vote until verified.
+<div id="unverified-banner" style="display:none" class="alert alert-warning">
+  ⚠️ Your account is <strong>pending verification</strong> by the Election Head. You will be notified by email once approved.
 </div>
-<div id="dashboard-content">
-  <div>
-    <div class="skeleton" style="height:160px;border-radius:16px;margin-bottom:24px"></div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:24px">
-      <div class="skeleton" style="height:110px;border-radius:12px"></div>
-      <div class="skeleton" style="height:110px;border-radius:12px"></div>
-      <div class="skeleton" style="height:110px;border-radius:12px"></div>
-    </div>
-    <div class="skeleton" style="height:200px;border-radius:12px"></div>
+<div id="dash-content">
+  <div><div class="skeleton" style="height:150px;border-radius:18px;margin-bottom:22px"></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:22px">
+    <div class="skeleton" style="height:100px;border-radius:12px"></div>
+    <div class="skeleton" style="height:100px;border-radius:12px"></div>
+    <div class="skeleton" style="height:100px;border-radius:12px"></div>
   </div>
+  <div class="skeleton" style="height:180px;border-radius:18px"></div></div>
 </div>
 {% endblock %}
-
 {% block scripts %}
 <script>
-async function loadDashboard() {
-  const user = iVote.getUser();
-  if (user && !user.is_verified) document.getElementById('not-verified-banner').style.display='flex';
-
+async function loadDash() {
+  const user = iVote.store.getUser();
+  if (user && !user.is_verified) document.getElementById('unverified-banner').style.display='flex';
   try {
-    const [elections, myCandidacies] = await Promise.all([
-      iVote.api.elections.getAll(),
-      iVote.api.candidates.myCandidacy().catch(()=>[])
-    ]);
-
-    const votingElection   = elections.find(e=>e.status==='voting_open');
-    const nominationElec   = elections.find(e=>e.status==='nomination_open');
-    const publishedElecs   = elections.filter(e=>e.status==='results_published');
-
-    let voted = null;
-    if (votingElection && user && user.is_verified)
-      voted = await iVote.api.voting.hasVoted(votingElection.id).catch(()=>null);
-
-    let html = '';
-
-    /* ── Hero Banner ─────────────────────────────── */
-    if (votingElection) {
-      const doneVoting = voted && voted.has_voted;
-      html += `<div class="sdash-hero ${doneVoting?'sdash-voted':'sdash-active'}">
-        <div class="sdash-hero-inner">
-          <div class="sdash-hero-left">
-            <div class="sdash-hero-pill">${doneVoting?'✅ Vote Recorded':'<span class="sdash-pulse"></span> Voting is OPEN'}</div>
-            <div class="sdash-hero-name">${votingElection.name}</div>
-            <div class="sdash-hero-meta">${votingElection.positions.length} position(s) · Closes ${iVote.formatDate(votingElection.voting_end)}</div>
-            ${doneVoting?`<div class="sdash-conf">Confirmation: <code>${voted.confirmation_code}</code></div>`:''}
-          </div>
-          <div class="sdash-hero-right">
-            <div class="sdash-timer">
-              <div class="sdash-timer-val">${iVote.getTimeRemaining(votingElection.voting_end)}</div>
-              <div class="sdash-timer-lbl">Remaining</div>
-            </div>
-            ${doneVoting
-              ? `<div class="sdash-voted-badge">✅ Already Voted</div>`
-              : user&&user.is_verified
-                ? `<a href="/student/vote" class="btn btn-gold btn-lg">🗳️ Cast Your Vote →</a>`
-                : `<div class="sdash-unverified">Verify account to vote</div>`
-            }
-          </div>
-        </div>
-      </div>`;
-    } else if (nominationElec) {
-      html += `<div class="sdash-hero sdash-nom">
-        <div class="sdash-hero-inner">
-          <div class="sdash-hero-left">
-            <div class="sdash-hero-pill">📋 Nominations Open</div>
-            <div class="sdash-hero-name">${nominationElec.name}</div>
-            <div class="sdash-hero-meta">Apply now to contest in this election</div>
-          </div>
-          <div class="sdash-hero-right">
-            <a href="/student/candidacy" class="btn btn-gold btn-lg">📋 Apply for Candidacy →</a>
-          </div>
-        </div>
-      </div>`;
-    } else if (publishedElecs.length) {
-      html += `<div class="sdash-hero sdash-results">
-        <div class="sdash-hero-inner">
-          <div class="sdash-hero-left">
-            <div class="sdash-hero-pill">📊 Results Available</div>
-            <div class="sdash-hero-name">${publishedElecs[0].name}</div>
-            <div class="sdash-hero-meta">Election results have been published</div>
-          </div>
-          <div class="sdash-hero-right">
-            <a href="/student/results" class="btn btn-gold btn-lg">📊 View Results →</a>
-          </div>
-        </div>
-      </div>`;
-    } else {
-      html += `<div class="sdash-hero sdash-idle">
-        <div class="sdash-hero-inner">
-          <div class="sdash-hero-left">
-            <div class="sdash-hero-pill">🏛️ Campus Elections</div>
-            <div class="sdash-hero-name">iVote – Democratic Platform</div>
-            <div class="sdash-hero-meta">No active election right now. Check back soon.</div>
-          </div>
-        </div>
-      </div>`;
-    }
-
-    /* ── Stats ───────────────────────────────────── */
-    html += `<div class="sdash-stats">
-      <div class="sdash-stat"><div class="sdash-stat-icon" style="background:rgba(13,27,42,0.07)">🗳️</div>
-        <div class="sdash-stat-num">${elections.length}</div><div class="sdash-stat-lbl">Elections</div></div>
-      <div class="sdash-stat"><div class="sdash-stat-icon" style="background:rgba(192,57,43,0.07)">🏅</div>
-        <div class="sdash-stat-num">${myCandidacies.length}</div><div class="sdash-stat-lbl">My Applications</div></div>
-      <div class="sdash-stat"><div class="sdash-stat-icon" style="background:rgba(240,165,0,0.1)">📊</div>
-        <div class="sdash-stat-num">${publishedElecs.length}</div><div class="sdash-stat-lbl">Published Results</div></div>
-    </div>`;
-
-    /* ── Quick Actions ────────────────────────────── */
-    html += `<div class="sdash-section-hd">Quick Actions</div>
-    <div class="sdash-actions">
-      <a href="/student/candidates" class="sdash-action">
-        <div class="sdash-action-icon">🏅</div>
-        <div class="sdash-action-lbl">Browse Candidates</div>
-        <div class="sdash-action-sub">Explore profiles &amp; manifestos</div>
-      </a>
-      <a href="/student/vote" class="sdash-action${!votingElection||(voted&&voted.has_voted)?' sdash-dim':''}">
-        <div class="sdash-action-icon">🗳️</div>
-        <div class="sdash-action-lbl">Cast My Vote</div>
-        <div class="sdash-action-sub">${votingElection?(voted&&voted.has_voted?'Already voted ✅':'Voting is open now!'):'No active voting'}</div>
-      </a>
-      <a href="/student/results" class="sdash-action${!publishedElecs.length?' sdash-dim':''}">
-        <div class="sdash-action-icon">📊</div>
-        <div class="sdash-action-lbl">View Results</div>
-        <div class="sdash-action-sub">${publishedElecs.length?`${publishedElecs.length} result(s) available`:'Not yet published'}</div>
-      </a>
-      <a href="/student/candidacy" class="sdash-action${!nominationElec?' sdash-dim':''}">
-        <div class="sdash-action-icon">📋</div>
-        <div class="sdash-action-lbl">Run for Office</div>
-        <div class="sdash-action-sub">${nominationElec?'Nominations open now!':'No nominations open'}</div>
-      </a>
-    </div>`;
-
-    /* ── Elections List ───────────────────────────── */
-    if (elections.length) {
-      html += `<div class="sdash-section-hd">All Elections</div><div class="card"><div class="card-body" style="padding:0">`;
-      elections.forEach((e,i)=>{
-        html += `<div class="sdash-erow${i<elections.length-1?' sdash-erow-border':''}">
-          <div class="sdash-einfo">
-            <div class="sdash-ename">${e.name}</div>
-            <div class="sdash-emeta">${e.positions.length} position(s) &nbsp;·&nbsp; Voting: ${iVote.formatDateShort(e.voting_start)} → ${iVote.formatDateShort(e.voting_end)}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px">
-            ${iVote.statusBadge(e.status)}
-            ${e.status==='voting_open'?`<a href="/student/vote" class="btn btn-sm btn-primary">Vote</a>`:''}
-            ${e.status==='results_published'?`<a href="/student/results" class="btn btn-sm btn-gold">Results</a>`:''}
-            ${e.status==='nomination_open'?`<a href="/student/candidacy" class="btn btn-sm btn-navy">Apply</a>`:''}
-          </div>
-        </div>`;
-      });
-      html += `</div></div>`;
-    }
-
-    /* ── My Candidacies ──────────────────────────── */
-    if (myCandidacies.length) {
-      html += `<div class="sdash-section-hd">My Candidacy Applications</div><div class="card"><div class="card-body" style="padding:0">`;
-      myCandidacies.forEach((c,i)=>{
-        const avatar = c.photo_path
-          ? `<img src="/${c.photo_path}" class="sdash-cav-img">`
-          : `<div class="sdash-cav-txt">${c.user&&c.user.full_name?c.user.full_name[0]:'?'}</div>`;
-        html += `<div class="sdash-erow${i<myCandidacies.length-1?' sdash-erow-border':''}">
-          <div style="display:flex;align-items:center;gap:14px">
-            <div class="sdash-cav">${avatar}</div>
-            <div>
-              <div style="font-weight:600">${c.position?c.position.name:'Position #'+c.position_id}</div>
-              <div style="font-size:12px;color:var(--gray-400)">${c.party_affiliation||'Independent'} · Applied ${iVote.formatDateShort(c.applied_at)}</div>
-            </div>
+    const esc = iVote.esc;
+    const [elections, mine] = await Promise.all([iVote.$.elections.all(), iVote.$.candidates.mine().catch(()=>[])]);
+    const votingE   = elections.find(e=>e.status==='voting_open');
+    const nomE      = elections.find(e=>e.status==='nomination_open');
+    const published = elections.filter(e=>e.status==='results_published');
+    let voted=null;
+    if (votingE && user && user.is_verified) voted = await iVote.$.elections.hasVoted(votingE.id).catch(()=>null);
+    let html='';
+    // Hero
+    if (votingE) {
+      const dv=voted&&voted.has_voted;
+      html+=`<div class="e-hero"><div class="e-hero-bg"></div>
+        <div class="e-hero-inner">
+          <div>
+            <div class="e-hero-label">${dv?'✅ Vote Recorded':'<span class="pulse"></span> Voting is OPEN'}</div>
+            <div class="e-hero-name">${esc(votingE.name)}</div>
+            <div class="e-hero-sub">${votingE.positions.length} position(s) · Closes ${iVote.fmtDate(votingE.voting_end)}</div>
+            ${dv?`<div style="margin-top:12px;background:rgba(255,255,255,.1);border-radius:8px;padding:8px 14px;display:inline-flex;align-items:center;gap:10px;font-size:13px"><span style="color:rgba(255,255,255,.5)">Confirmation:</span><code style="font-family:monospace;color:var(--gold);letter-spacing:1px">${esc(voted.confirmation_code)}</code></div>`:''}
           </div>
           <div>
-            ${iVote.approvalBadge(c.approval_status)}
-            ${c.rejection_reason?`<div style="font-size:11px;color:var(--crimson);margin-top:3px">${c.rejection_reason}</div>`:''}
+            <div class="e-hero-timer">${iVote.timeRemaining(votingE.voting_end)}</div>
+            <div class="e-hero-timer-lbl">Remaining</div>
+            <div style="margin-top:12px">
+              ${dv?'<span style="background:rgba(255,255,255,.12);color:white;border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:7px 18px;font-size:13px;font-weight:600">✅ Vote Cast</span>'
+                :user&&user.is_verified?`<a href="/student/vote" class="btn btn-gold btn-lg">🗳️ Cast Your Vote →</a>`
+                :'<span style="font-size:13px;color:rgba(255,255,255,.4)">Verify account to vote</span>'}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    } else if (nomE) {
+      html+=`<div class="e-hero"><div class="e-hero-bg" style="background:linear-gradient(135deg,#0d1a2a,#1a3a5c)"></div>
+        <div class="e-hero-inner"><div>
+          <div class="e-hero-label">📋 Nominations Open</div>
+          <div class="e-hero-name">${esc(nomE.name)}</div>
+          <div class="e-hero-sub">Apply now to contest in this election</div>
+        </div>
+        <a href="/student/candidacy" class="btn btn-gold btn-lg">📋 Apply for Candidacy →</a>
+        </div></div>`;
+    } else if (published.length) {
+      html+=`<div class="e-hero"><div class="e-hero-bg" style="background:linear-gradient(135deg,#2a1e00,#5c4200)"></div>
+        <div class="e-hero-inner"><div>
+          <div class="e-hero-label">📊 Results Available</div>
+          <div class="e-hero-name">${esc(published[0].name)}</div>
+          <div class="e-hero-sub">Election results have been published</div>
+        </div>
+        <a href="/student/results" class="btn btn-gold btn-lg">📊 View Results →</a>
+        </div></div>`;
+    }
+    // Stats
+    html+=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:24px">
+      <div class="stat-card navy"><div class="stat-icon">🗳️</div><div class="stat-value">${elections.length}</div><div class="stat-label">Elections</div></div>
+      <div class="stat-card red"><div class="stat-icon">🏅</div><div class="stat-value">${mine.length}</div><div class="stat-label">My Applications</div></div>
+      <div class="stat-card gold"><div class="stat-icon">📊</div><div class="stat-value">${published.length}</div><div class="stat-label">Published Results</div></div>
+    </div>`;
+    // Quick actions
+    html+=`<div class="action-grid">
+      <a href="/student/candidates" class="action-tile"><div class="action-tile-icon">🏅</div><div class="action-tile-lbl">Browse Candidates</div><div class="action-tile-sub">Explore profiles &amp; manifestos</div></a>
+      <a href="/student/vote" class="action-tile${!votingE||(voted&&voted.has_voted)?' dim':''}"><div class="action-tile-icon">🗳️</div><div class="action-tile-lbl">Cast My Vote</div><div class="action-tile-sub">${votingE?(voted&&voted.has_voted?'Already voted ✅':'Voting is open!'):'No active voting'}</div></a>
+      <a href="/student/results" class="action-tile${!published.length?' dim':''}"><div class="action-tile-icon">📊</div><div class="action-tile-lbl">View Results</div><div class="action-tile-sub">${published.length?`${published.length} result(s) available`:'Not yet published'}</div></a>
+      <a href="/student/candidacy" class="action-tile${!nomE?' dim':''}"><div class="action-tile-icon">📋</div><div class="action-tile-lbl">Run for Office</div><div class="action-tile-sub">${nomE?'Nominations open now!':'No nominations open'}</div></a>
+    </div>`;
+    // Elections list
+    if (elections.length) {
+      html+=`<div class="card"><div class="card-hd"><div class="card-title">All Elections</div></div>`;
+      elections.forEach((el,i)=>{
+        html+=`<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 22px;gap:12px;flex-wrap:wrap;${i<elections.length-1?'border-bottom:1px solid var(--g100)':''}">
+          <div><div style="font-weight:600">${esc(el.name)}</div><div style="font-size:12px;color:var(--g400)">Voting: ${iVote.fmtDateShort(el.voting_start)} → ${iVote.fmtDateShort(el.voting_end)}</div></div>
+          <div style="display:flex;align-items:center;gap:10px">
+            ${iVote.statusBadge(el.status)}
+            ${el.status==='voting_open'?`<a href="/student/vote" class="btn btn-sm btn-primary">Vote</a>`:''}
+            ${el.status==='results_published'?`<a href="/student/results" class="btn btn-sm btn-gold">Results</a>`:''}
           </div>
         </div>`;
       });
-      html += `</div></div>`;
+      html+='</div>';
     }
-
-    document.getElementById('dashboard-content').innerHTML = html;
-  } catch(e) {
-    document.getElementById('dashboard-content').innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">Error loading dashboard</div><div class="empty-text">${e.message}</div></div>`;
-  }
+    document.getElementById('dash-content').innerHTML=html;
+  } catch(err) { document.getElementById('dash-content').innerHTML=`<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-title">Error loading dashboard</div></div>`; }
 }
-loadDashboard();
+loadDash();
 </script>
-<style>
-.sdash-hero{border-radius:18px;margin-bottom:28px;position:relative;overflow:hidden}
-.sdash-hero-inner{position:relative;z-index:1;padding:32px;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
-.sdash-active{background:linear-gradient(135deg,#0d1b2a 0%,#1e3048 100%)}
-.sdash-voted{background:linear-gradient(135deg,#0d2a1a 0%,#1a5c38 100%)}
-.sdash-nom{background:linear-gradient(135deg,#0d1a2a 0%,#1a3a5c 100%)}
-.sdash-results{background:linear-gradient(135deg,#2a1e00 0%,#5c4200 100%)}
-.sdash-idle{background:linear-gradient(135deg,#0d1b2a 0%,#1a2530 100%)}
-.sdash-hero::before{content:'';position:absolute;top:-80px;right:-80px;width:260px;height:260px;border-radius:50%;background:rgba(240,165,0,0.07)}
-.sdash-hero-left{flex:1;min-width:180px}
-.sdash-hero-right{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
-.sdash-hero-pill{font-size:12px;color:rgba(255,255,255,0.55);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
-.sdash-hero-name{font-family:'Playfair Display',serif;font-size:26px;font-weight:800;color:white;line-height:1.2}
-.sdash-hero-meta{font-size:13px;color:rgba(255,255,255,0.5);margin-top:8px}
-.sdash-conf{margin-top:14px;background:rgba(255,255,255,0.1);border-radius:8px;padding:8px 14px;display:inline-flex;align-items:center;gap:10px;font-size:13px;color:rgba(255,255,255,0.55)}
-.sdash-conf code{font-family:'Courier New',monospace;font-size:15px;color:var(--gold);letter-spacing:1px}
-.sdash-timer{text-align:right}
-.sdash-timer-val{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--gold)}
-.sdash-timer-lbl{font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1px}
-.sdash-voted-badge{background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:white;border-radius:20px;padding:8px 20px;font-size:14px;font-weight:600}
-.sdash-unverified{font-size:13px;color:rgba(255,255,255,0.4)}
-.sdash-pulse{width:8px;height:8px;border-radius:50%;background:#4ade80;display:inline-block;animation:pulse 1.5s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.4)}}
-.sdash-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:28px}
-.sdash-stat{background:white;border-radius:14px;padding:22px 20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;transition:transform 0.2s}
-.sdash-stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
-.sdash-stat-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
-.sdash-stat-num{font-family:'Playfair Display',serif;font-size:34px;font-weight:800;color:var(--navy);line-height:1}
-.sdash-stat-lbl{font-size:13px;color:var(--gray-400);font-weight:500}
-.sdash-section-hd{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--navy);margin:28px 0 14px}
-.sdash-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
-.sdash-action{background:white;border-radius:14px;padding:20px;box-shadow:var(--shadow);transition:all 0.2s;text-decoration:none;display:block;border:2px solid transparent}
-.sdash-action:hover:not(.sdash-dim){transform:translateY(-3px);box-shadow:var(--shadow-lg);border-color:var(--crimson)}
-.sdash-dim{opacity:0.42;pointer-events:none}
-.sdash-action-icon{font-size:28px;margin-bottom:10px}
-.sdash-action-lbl{font-weight:700;color:var(--navy);font-size:14px;margin-bottom:4px}
-.sdash-action-sub{font-size:12px;color:var(--gray-400)}
-.sdash-erow{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;gap:12px;flex-wrap:wrap}
-.sdash-erow-border{border-bottom:1px solid var(--gray-100)}
-.sdash-einfo{flex:1;min-width:200px}
-.sdash-ename{font-weight:600;font-size:15px;color:var(--navy)}
-.sdash-emeta{font-size:12px;color:var(--gray-400);margin-top:3px}
-.sdash-cav{width:44px;height:44px;border-radius:50%;overflow:hidden;border:2px solid var(--gray-200);flex-shrink:0}
-.sdash-cav-img{width:100%;height:100%;object-fit:cover}
-.sdash-cav-txt{width:100%;height:100%;background:linear-gradient(135deg,var(--navy),var(--navy-mid));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:16px}
-</style>
 {% endblock %}
